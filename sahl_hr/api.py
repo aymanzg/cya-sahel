@@ -182,7 +182,7 @@ def dashboard(company=None):
 			f["company"] = company
 		week.append({"date": str(d), "present": frappe.db.count("Attendance", f)})
 
-	alerts = summarize_alerts(_visible_alerts(get_alerts(company)))
+	alerts = summarize_alerts(_visible_alerts(cached_alerts(company)))
 	return {
 		"active": active,
 		"today": {
@@ -234,7 +234,9 @@ def month_calendar(company=None, date=None):
 @frappe.whitelist()
 def alerts(company=None):
 	guard()
-	return _visible_alerts(get_alerts(company))
+	out = get_alerts(company)
+	frappe.cache.set_value(f"sahl_alerts:{frappe.local.site}:{company or ''}:{today()}", out, expires_in_sec=ALERTS_CACHE_SECONDS)
+	return _visible_alerts(out)
 
 
 ALERT_GROUPS = {
@@ -284,16 +286,34 @@ def _alert(kind, level, title, detail, employee=None, date=None, link=None):
 	return {"kind": kind, "level": level, "title": title, "detail": detail, "employee": employee, "date": date, "link": link}
 
 
-def get_alerts(company=None):
+ALERTS_CACHE_SECONDS = 120
+
+
+def cached_alerts(company=None):
+	"""Company alerts for the dashboard counts, kept two minutes: computing
+	them reads every employee (sick leave stages most of all). The alerts
+	page itself always recomputes and refreshes this."""
+	key = f"sahl_alerts:{frappe.local.site}:{company or ''}:{today()}"
+	hit = frappe.cache.get_value(key)
+	if hit is not None:
+		return hit
+	out = get_alerts(company)
+	frappe.cache.set_value(key, out, expires_in_sec=ALERTS_CACHE_SECONDS)
+	return out
+
+
+def get_alerts(company=None, employee=None):
+	"""All alerts of the company, or of one employee only (the profile)."""
 	day = getdate(today())
 	out = []
 	emp_fields = ["name", "employee_name"]
+	one = [["name", "=", employee]] if employee else []
 
 	# "is set" first: Frappe compares an empty date as 0001-01-01, so a missing
 	# expiry date would otherwise read as already expired.
 	for e in frappe.get_all(
 		"Employee",
-		filters=[*_list_filters(company), ["custom_id_expiration_date", "is", "set"], ["custom_id_expiration_date", "<=", add_days(day, 30)]],
+		filters=[*_list_filters(company), *one, ["custom_id_expiration_date", "is", "set"], ["custom_id_expiration_date", "<=", add_days(day, 30)]],
 		fields=emp_fields + ["custom_id_expiration_date", "custom_id_type"],
 		order_by="custom_id_expiration_date",
 	):
@@ -306,7 +326,7 @@ def get_alerts(company=None):
 
 	for e in frappe.get_all(
 		"Employee",
-		filters=[*_list_filters(company), ["final_confirmation_date", "is", "set"], ["final_confirmation_date", "between", [day, add_days(day, 30)]]],
+		filters=[*_list_filters(company), *one, ["final_confirmation_date", "is", "set"], ["final_confirmation_date", "between", [day, add_days(day, 30)]]],
 		fields=emp_fields + ["final_confirmation_date"],
 		order_by="final_confirmation_date",
 	):
@@ -314,27 +334,30 @@ def get_alerts(company=None):
 
 	for e in frappe.get_all(
 		"Employee",
-		filters=[*_list_filters(company), ["contract_end_date", "is", "set"], ["contract_end_date", "between", [day, add_days(day, 60)]]],
+		filters=[*_list_filters(company), *one, ["contract_end_date", "is", "set"], ["contract_end_date", "between", [day, add_days(day, 60)]]],
 		fields=emp_fields + ["contract_end_date"],
 		order_by="contract_end_date",
 	):
 		out.append(_alert("contract", "medium", f"العقد ينتهي: {e.employee_name}", f"في {e.contract_end_date}: التجديد أو الإشعار بعدم التجديد", e.name, str(e.contract_end_date)))
 
-	out += _sick_alerts(company, day)
-	out += _leave_pay_alerts(company, day)
-	out += _qiwa_alerts(company)
-	out += _leave_year_alerts(company)
+	out += _sick_alerts(company, day, employee)
+	out += _leave_pay_alerts(company, day, employee)
+	out += _qiwa_alerts(company, employee)
+	if not employee:
+		out += _leave_year_alerts(company)
 
-	with_ssa = set(frappe.db.sql_list("select distinct employee from `tabSalary Structure Assignment` where docstatus=1"))
+	with_ssa = set(frappe.db.sql_list("select distinct employee from `tabSalary Structure Assignment` where docstatus=1"
+									   + (" and employee=%s" if employee else ""), [employee] if employee else []))
 	missing = [
-		e for e in frappe.get_all("Employee", filters=_emp_filters(company), fields=emp_fields) if e.name not in with_ssa
+		e for e in frappe.get_all("Employee", filters=_emp_filters(company, **({"name": employee} if employee else {})), fields=emp_fields)
+		if e.name not in with_ssa
 	]
 	for e in missing:
 		out.append(_alert("salary", "high", f"بدون راتب مُعيَّن: {e.employee_name}", "لن تصدر له قسيمة راتب", e.name))
 	return out
 
 
-def _qiwa_alerts(company):
+def _qiwa_alerts(company, employee=None):
 	if not frappe.get_meta("Employee").has_field("sahl_qiwa_status"):
 		return []
 	from sahl_hr import contracts
@@ -342,7 +365,7 @@ def _qiwa_alerts(company):
 	return [
 		_alert("qiwa", "high", f"العقد منتهٍ في قوى: {e.employee_name}", f"حالة قوى: {e.sahl_qiwa_status}", e.name, None,
 			   f"employee/{e.name}?tab=data")
-		for e in frappe.get_all("Employee", filters=[*_list_filters(company), ["sahl_qiwa_status", "is", "set"]],
+		for e in frappe.get_all("Employee", filters=[*_list_filters(company), *([["name", "=", employee]] if employee else []), ["sahl_qiwa_status", "is", "set"]],
 								fields=["name", "employee_name", "sahl_qiwa_status"])
 		if contracts.status_kind(e.sahl_qiwa_status) == "ended"
 	]
@@ -364,7 +387,7 @@ def _leave_year_alerts(company):
 				   f"بدونها لا تُسجَّل إجازات من 1 يناير {year}", None, None, f"leaves/year?year={year}")]
 
 
-def _leave_pay_alerts(company, day):
+def _leave_pay_alerts(company, day, employee=None):
 	types = _annual_types()
 	if not types:
 		return []
@@ -372,6 +395,8 @@ def _leave_pay_alerts(company, day):
 			   "from_date": ["between", [add_days(day, -7), add_days(day, 14)]]}
 	if company:
 		filters["company"] = company
+	if employee:
+		filters["employee"] = employee
 	out = []
 	for la in frappe.get_all("Leave Application", filters=filters,
 							 fields=["name", "employee", "employee_name", "leave_type", "from_date", "total_leave_days", "sahl_leave_pay_entry"],
@@ -384,7 +409,7 @@ def _leave_pay_alerts(company, day):
 	return out
 
 
-def _sick_alerts(company, day):
+def _sick_alerts(company, day, employee=None):
 	types = payroll.sick_leave_types()
 	if not types:
 		return []
@@ -396,6 +421,8 @@ def _sick_alerts(company, day):
 	}
 	if company:
 		f["company"] = company
+	if employee:
+		f["employee"] = employee
 	recent = set(frappe.get_all("Attendance", filters=f, pluck="employee"))
 	out = []
 	for emp in recent:
@@ -960,7 +987,7 @@ def employee_profile(name):
 		if (getdate(today()) - last.year_start).days < int(payroll.settings().sick_window_days or 365):
 			sick = {"used": last.number_in_year, "year_start": str(last.year_start), "paid_fraction": last.paid_fraction}
 
-	emp_alerts = [a for a in _visible_alerts(get_alerts(e.company)) if a.get("employee") == name]
+	emp_alerts = _visible_alerts(get_alerts(e.company, employee=name))
 	a = access()
 	if not a["advances"]:
 		advances = []
@@ -2169,6 +2196,33 @@ def _year_job_key(company, year):
 	return f"sahl_open_year:{company}:{year}"
 
 
+def _year_job(company, year):
+	"""State of the open-year job. A job left "running" that the queue no
+	longer holds was stopped (worker restart, timeout): it committed
+	nothing, so it is reported as failed and can be run again."""
+	from frappe.utils.background_jobs import is_job_enqueued
+
+	key = _year_job_key(company, year)
+	raw = frappe.cache.get_value(key)
+	job = frappe.parse_json(raw) if raw else None
+	if job and job.get("state") == "running":
+		started = job.get("started")
+		age = (now_datetime() - frappe.utils.get_datetime(started)).total_seconds() if started else 0
+		if age > 60 and not is_job_enqueued(key):
+			job = {"state": "failed", "error": "توقفت المهمة قبل أن تكتمل (ربما أُعيد تشغيل العمال). لم يُحفظ منها شيء، أعد المحاولة."}
+			frappe.cache.set_value(key, frappe.as_json(job), expires_in_sec=86400)
+		else:
+			job["seconds"] = int(age)
+	return job
+
+
+@frappe.whitelist()
+def leave_year_job(year, company):
+	"""Light status check the page polls while the year is opening."""
+	guard("leaves")
+	return _year_job(company, cint(year))
+
+
 @frappe.whitelist()
 def leave_year(year=None, company=None):
 	guard("leaves")
@@ -2177,13 +2231,13 @@ def leave_year(year=None, company=None):
 	year = cint(year) or getdate(today()).year + (1 if getdate(today()).month == 12 else 0)
 	company = company or frappe.defaults.get_user_default("Company")
 	p = leave_accrual.year_plan(year, company)
-	job = frappe.cache.get_value(_year_job_key(company, year))
+	job = _year_job(company, year)
 	slim = lambda rows: [{k: x[k] for k in ("employee", "employee_name", "leave_type", "monthly", "years", "carry", "covered_to")} for x in rows]
 	return {
 		"year": year, "rules": p.rules, "employees": p.employees, "opened": p.opened,
 		"carry_total": p.carry_total, "with_carry": p.with_carry, "short": p.short, "long": p.long,
 		"covered": slim(p.covered), "no_history": slim(p.no_history), "reaches_long": slim(p.reaches_long),
-		"top_carry": slim(p.top_carry), "job": frappe.parse_json(job) if job else None, "can_edit": _is_hr_manager(),
+		"top_carry": slim(p.top_carry), "job": job, "can_edit": _is_hr_manager(),
 	}
 
 
@@ -2194,8 +2248,8 @@ def open_leave_year(year, company):
 	if year < getdate(today()).year or year > getdate(today()).year + 1:
 		frappe.throw("يمكن فتح السنة الحالية أو القادمة فقط")
 	key = _year_job_key(company, year)
-	job = frappe.cache.get_value(key)
-	if job and frappe.parse_json(job).get("state") == "running":
+	job = _year_job(company, year)
+	if job and job.get("state") == "running":
 		frappe.throw("فتح السنة قيد التنفيذ بالفعل")
 	frappe.cache.set_value(key, frappe.as_json({"state": "running", "started": str(now_datetime())}), expires_in_sec=86400)
 	frappe.enqueue("sahl_hr.leave_accrual.run_open_year", queue="long", timeout=3600, year=year, company=company,

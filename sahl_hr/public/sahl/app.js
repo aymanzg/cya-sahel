@@ -1539,7 +1539,7 @@
 		const empLink = (e) => `<a href="#/employee/${encodeURIComponent(e.employee)}?tab=leaves"><b>${esc(e.employee_name)}</b></a> <small class="num" style="color:var(--muted)">${esc(e.employee)}</small>`;
 		const list = (title, sub, rows, cols, cell) => rows.length ? `<details class="card" style="padding:18px 22px"><summary style="cursor:pointer"><b>${title} (${fmt(rows.length)})</b> <span class="hint">${sub}</span></summary>
 			<div class="table-wrap" style="margin-top:12px"><table class="t"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map((e) => `<tr>${cell(e)}</tr>`).join("")}</tbody></table></div></details>` : "";
-		const jobBox = !job ? "" : job.state === "running" ? `<div class="alert medium" style="margin-top:14px"><span class="dot"></span><div><div class="t">جارٍ فتح السنة…</div><div class="s">يستغرق بضع دقائق. ستتحدث هذه الصفحة تلقائياً.</div></div></div>`
+		const jobBox = !job ? "" : job.state === "running" ? `<div class="alert medium" style="margin-top:14px"><span class="dot"></span><div><div class="t">جارٍ فتح السنة… <span class="num" id="ly-time">${fmt(Math.floor((job.seconds || 0) / 60))}</span> دقيقة</div><div class="s">يستغرق عادةً من 3 إلى 10 دقائق. يمكنك مغادرة الصفحة، وستتحدث وحدها عند الانتهاء.</div></div></div>`
 			: job.state === "failed" ? `<div class="err-box" style="margin-top:14px">تعذّر فتح السنة: ${esc(job.error)}</div>`
 			: `<div class="ok-box">تم فتح السنة: <b class="num">${fmt(job.annual)}</b> رصيداً سنوياً بترحيل المتبقي، و<b class="num">${fmt(job.fixed)}</b> رصيداً للإجازات الأخرى (زواج، وفاة، مرضية…). ${job.nothing_to_carry ? `<span class="num">${fmt(job.nothing_to_carry)}</span> موظفاً بلا رصيد مُرحَّل يبدأ رصيدهم مع أول استحقاق شهري.` : ""}${job.errors && job.errors.length ? `<br>تعذّر لـ <b class="num">${fmt(job.errors.length)}</b>: ${job.errors.map((e) => `${esc(e.employee_name)} — ${esc(e.error)}`).join("؛ ")}` : ""}</div>`;
 		const html = `
@@ -1572,7 +1572,17 @@
 			};
 			if (job && job.state === "running") {
 				const here = location.hash;
-				setTimeout(() => { if (location.hash === here) show(); }, 8000);
+				const poll = async () => {
+					if (location.hash !== here) return;
+					try {
+						const j = await api("leave_year_job", { year: x.year, company: S.company });
+						if (!j || j.state !== "running") return show();
+						const t = $("#ly-time");
+						if (t) t.textContent = fmt(Math.floor((j.seconds || 0) / 60));
+					} catch (e) { /* try again on the next tick */ }
+					setTimeout(poll, 10000);
+				};
+				setTimeout(poll, 10000);
 			}
 		}];
 	}
