@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from contextlib import contextmanager
+import json
 from datetime import timedelta
 
 import frappe
@@ -26,9 +27,10 @@ SECTION_ROLES = {
 	"leaves": ("اجازات",),
 	"payroll": ("رواتب", "ادخال رواتب موظفين"),
 	"advances": ("سلف",),
+	"letters": ("خطابات",),
 }
 HR_ROLES = (*MANAGER_ROLES, "HR User", *(r for roles in SECTION_ROLES.values() for r in roles))
-SECTION_LABELS = {"attendance": "الحضور", "leaves": "الإجازات", "payroll": "الرواتب", "advances": "السلف", "manager": "مدير الموارد البشرية"}
+SECTION_LABELS = {"attendance": "الحضور", "leaves": "الإجازات", "payroll": "الرواتب", "advances": "السلف", "letters": "الخطابات", "manager": "مدير الموارد البشرية"}
 PROBATION_DAYS = 90
 ACTIVE = {"status": "Active"}
 
@@ -1961,9 +1963,18 @@ def get_settings():
 		"sick_leave_types": [r.leave_type for r in s.sick_leave_types],
 		"sick_window_days": s.sick_window_days, "sick_full_days": s.sick_full_days, "sick_partial_days": s.sick_partial_days,
 		"sick_partial_paid": s.sick_partial_paid, "sick_unpaid_days": s.sick_unpaid_days, "gosi_max_base": s.gosi_max_base,
+		"letter_signer_name": s.get("letter_signer_name"), "letter_signer_title": s.get("letter_signer_title"),
+		"letter_companies": _letter_companies(),
 		"all_grades": frappe.get_all("Employee Grade", pluck="name"), "all_leave_types": frappe.get_all("Leave Type", pluck="name", order_by="name"),
 		"can_edit": bool({"HR Manager", "System Manager"} & set(frappe.get_roles())),
 	}
+
+
+def _letter_companies():
+	from sahl_hr import letters
+
+	names = letters.company_names()
+	return [{"company": c, "name": n} for c, n in names.items()]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1982,6 +1993,10 @@ def save_settings(data):
 		s.set(k, flt(d.get(k)))
 	for k in ("sick_window_days", "sick_full_days", "sick_partial_days", "sick_unpaid_days"):
 		s.set(k, cint(d.get(k)))
+	for k in ("letter_signer_name", "letter_signer_title"):
+		s.set(k, (d.get(k) or "").strip())
+	if d.get("letter_companies") is not None:
+		s.letter_company_names = json.dumps({c: (n or "").strip() for c, n in (d.get("letter_companies") or {}).items() if (n or "").strip()}, ensure_ascii=False)
 	s.default_category = d.default_category if d.default_category in ("staff", "worker") else "staff"
 	s.set("grade_categories", [{"grade": r["grade"], "category": r["category"]} for r in d.get("grade_categories") or [] if r.get("grade")])
 	s.set("sick_leave_types", [{"leave_type": t} for t in d.get("sick_leave_types") or []])
@@ -2484,3 +2499,80 @@ def report_xlsx(kind, args=None):
 	frappe.response["filename"] = name
 	frappe.response["filecontent"] = reports.to_xlsx(rep)
 	frappe.response["type"] = "binary"
+
+
+# ------------------------------------------------------------- letters
+# Experience and salary certificates, warnings... See sahl_hr.letters.
+
+
+@frappe.whitelist()
+def letters(company=None, txt=None, template=None, employee=None):
+	guard("letters")
+	from sahl_hr import letters as L
+
+	return {"letters": L.listing(company, txt, template, employee), "templates": L.templates(all=1 if can("manager") else 0),
+			"can_edit": can("manager"), "can_salary": L.can_salary()}
+
+
+@frappe.whitelist()
+def letter(id):
+	guard("letters")
+	from sahl_hr import letters as L
+
+	return L.get(id)
+
+
+@frappe.whitelist()
+def letter_employees(txt="", company=None):
+	guard("letters")
+	from sahl_hr import letters as L
+
+	return L.search_employees(txt, company)
+
+
+@frappe.whitelist()
+def letter_prepare(employee, template, letter_date=None, hijri_date=None, values=None):
+	guard("letters")
+	from sahl_hr import letters as L
+
+	return L.prepare(employee, template, letter_date, hijri_date, values)
+
+
+@frappe.whitelist(methods=["POST"])
+def letter_issue(data):
+	guard("letters")
+	from sahl_hr import letters as L
+
+	return L.issue(data)
+
+
+@frappe.whitelist(methods=["POST"])
+def letter_cancel(id):
+	guard("manager")
+	from sahl_hr import letters as L
+
+	return L.cancel(id)
+
+
+@frappe.whitelist()
+def letter_template(id=None):
+	guard("manager")
+	from sahl_hr import letters as L
+
+	return L.template(id) if id else {"fields": L.FIELDS}
+
+
+@frappe.whitelist(methods=["POST"])
+def letter_template_save(data):
+	guard("manager")
+	from sahl_hr import letters as L
+
+	return L.template_save(data)
+
+
+@frappe.whitelist(methods=["POST"])
+def letter_template_delete(id):
+	guard("manager")
+	from sahl_hr import letters as L
+
+	return L.template_delete(id)

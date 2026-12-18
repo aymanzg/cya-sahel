@@ -86,7 +86,7 @@
 
 	const NAV = [
 		["", "الرئيسية"], ["requests", "الطلبات", "pending"], ["employees", "الموظفون"],
-		["contracts", "العقود"], ["leaves/year", "أرصدة الإجازات"], ["attendance", "الحضور"], ["payroll", "الرواتب"], ["gosi", "التأمينات"], ["eos", "نهاية الخدمة"], ["reports", "التقارير"], ["alerts", "التنبيهات", "alerts"], ["settings", "الإعدادات"],
+		["contracts", "العقود"], ["leaves/year", "أرصدة الإجازات"], ["attendance", "الحضور"], ["payroll", "الرواتب"], ["gosi", "التأمينات"], ["eos", "نهاية الخدمة"], ["letters", "الخطابات"], ["reports", "التقارير"], ["alerts", "التنبيهات", "alerts"], ["settings", "الإعدادات"],
 	];
 
 	// Sections each page needs (any one of them); the server checks the same.
@@ -94,6 +94,7 @@
 		requests: ["leaves", "advances"], contracts: ["manager"], "leaves/year": ["leaves"], attendance: ["attendance"],
 		payroll: ["payroll"], "payroll/groups": ["payroll"], gosi: ["payroll"], slip: ["payroll"], settings: ["manager"],
 		"employees/new": ["manager"], "leaves/new": ["leaves"], "advances/new": ["advances"], "reports/leaves": ["leaves"], "reports/financial": ["payroll"], "reports/attendance": ["attendance"], eos: ["payroll"], "eos/calc": ["payroll"],
+		letters: ["letters"], "letters/new": ["letters"], letter: ["letters"], "letters/template": ["manager"],
 	};
 	const A = (k) => !!((S.boot && S.boot.access) || {})[k];
 	const CAN = (k) => !!((S.boot && S.boot.can) || {})[k];
@@ -638,7 +639,7 @@
 	}
 
 	// ------------------------------------------------------ shared widgets
-	function bindEmpSearch(input, list, onPick) {
+	function bindEmpSearch(input, list, onPick, method = "search_employees") {
 		let timer;
 		input.addEventListener("input", () => {
 			onPick(null);
@@ -646,8 +647,8 @@
 			const txt = input.value.trim();
 			if (txt.length < 2) { list.hidden = true; return; }
 			timer = setTimeout(async () => {
-				const rows = await api("search_employees", { txt, company: S.company });
-				list.innerHTML = rows.map((r) => `<button type="button" data-v="${esc(r.name)}" data-l="${esc(r.employee_name)}">${esc(r.employee_name)} <small class="num" style="color:var(--muted)">${esc(r.name)}${r.designation ? " · " + esc(r.designation) : ""}</small></button>`).join("") || `<div class="empty">لا نتائج</div>`;
+				const rows = await api(method, { txt, company: S.company });
+				list.innerHTML = rows.map((r) => `<button type="button" data-v="${esc(r.name)}" data-l="${esc(r.employee_name)}">${esc(r.employee_name)} <small class="num" style="color:var(--muted)">${esc(r.name)}${r.designation ? " · " + esc(r.designation) : ""}</small>${r.status && r.status !== "Active" ? " " + pill(r.status === "Left" ? "ترك العمل" : r.status, "red") : ""}</button>`).join("") || `<div class="empty">لا نتائج</div>`;
 				list.hidden = false;
 			}, 250);
 		});
@@ -793,6 +794,7 @@
 				${A("leaves") ? `<a class="btn" href="#/leaves/new?employee=${encodeURIComponent(e.name)}">طلب إجازة</a>` : ""}
 				${A("advances") ? `<a class="btn" href="#/advances/new?employee=${encodeURIComponent(e.name)}">سلفة</a>` : ""}
 				<a class="btn" href="#/reports/employee?employee=${encodeURIComponent(e.name)}">كشف الموظف</a>
+				${A("letters") ? `<a class="btn" href="#/letters/new?employee=${encodeURIComponent(e.name)}">خطاب</a>` : ""}
 				${A("payroll") ? `<a class="btn" href="#/reports/financial?employee=${encodeURIComponent(e.name)}">كشف حساب</a>
 				<a class="btn" href="#/eos/calc?employee=${encodeURIComponent(e.name)}">نهاية الخدمة</a>` : ""}
 				${p.can_edit ? `<a class="btn primary" href="#/employee/${encodeURIComponent(e.name)}?tab=data">تعديل البيانات</a>` : ""}
@@ -1512,6 +1514,12 @@
 			<fieldset><legend>التأمينات</legend><div class="fields">
 				<label class="field money">الحد الأعلى لوعاء الاشتراك<input name="gosi_max_base" inputmode="decimal" value="${esc(x.gosi_max_base)}" ${dis}></label>
 			</div></fieldset>
+			<fieldset><legend>الخطابات</legend><div class="fields">
+				<label class="field">اسم من يوقّع الخطابات<input name="letter_signer_name" value="${esc(x.letter_signer_name || "")}" ${dis}></label>
+				<label class="field">صفته<input name="letter_signer_title" value="${esc(x.letter_signer_title || "")}" placeholder="مدير الموارد البشرية" ${dis}></label>
+			</div><p class="hint" style="margin-top:8px">يظهران في توقيع الخطابات، ويمكن تغييرهما عند إصدار أي خطاب.</p>
+			<h3 style="margin:14px 0 8px;font-size:14px">اسم الشركة كما يُكتب في الخطابات</h3>
+			<div class="fields">${(x.letter_companies || []).map((c) => `<label class="field">${esc(c.company)}<input data-letter-co="${esc(c.company)}" value="${esc(c.name)}" ${dis}></label>`).join("")}</div></fieldset>
 			${x.can_edit ? `<div class="form-foot"><button class="btn primary" type="submit">حفظ الإعدادات</button></div>` : `<p class="hint">التعديل لمدير الموارد البشرية فقط.</p>`}
 		</form>`;
 		return [html, () => {
@@ -1525,6 +1533,7 @@
 				if (!data.enable_engine && !confirm("إيقاف المحرك يعيد حساب الرواتب الجديدة بطريقة HRMS الأساسية (بدون تصحيح التأمينات والإجازة المرضية). متأكد؟")) return;
 				data.grade_categories = $$("[data-grade]").filter((el) => el.value).map((el) => ({ grade: el.dataset.grade, category: el.value }));
 				data.sick_leave_types = $$("[data-sick]").filter((el) => el.checked).map((el) => el.dataset.sick);
+				data.letter_companies = Object.fromEntries($$("[data-letter-co]").map((el) => [el.dataset.letterCo, el.value]));
 				try { await api("save_settings", { data: JSON.stringify(data) }, true); toast("تم حفظ الإعدادات"); show(); }
 				catch (err) { toast(err.message, true); }
 			};
@@ -1983,6 +1992,275 @@
 		}];
 	}
 
+	// ------------------------------------------------------------ letters
+	// Templates with {{placeholders}} -> an issued letter, printed on the
+	// company letterhead or on pre-printed company paper. See sahl_hr.letters.
+	const HIJRI = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" });
+	const hijriOf = (s) => { try { return s ? HIJRI.format(d(s)) : ""; } catch (e) { return ""; } };
+	const LETTER_STATUS = { Issued: ["صادر", "blue"], Cancelled: ["ملغى", "red"] };
+	const paper = () => localStorage.getItem("sahl_letter_paper") || "letterhead";
+
+	// Text -> paragraphs: a blank line starts a paragraph, **text** is bold.
+	function letterText(t) {
+		return String(t || "").trim().split(/\n\s*\n/).filter((x) => x.trim()).map((para) =>
+			`<p>${esc(para.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\{\{(.+?)\}\}/g, '<mark title="لم تُعبّأ">$1</mark>').replace(/\n/g, "<br>")}</p>`).join("");
+	}
+
+	function letterSheet(x, lh, co) {
+		const ltr = x.direction === "ltr";
+		const L = ltr ? { no: "Ref.", date: "Date", sign: "Signature", stamp: "Stamp" } : { no: "الرقم", date: "التاريخ", hijri: "الموافق", sign: "التوقيع", stamp: "الختم" };
+		const head = lh && lh.header ? lh.header : `<div class="lt-plainhead">${co && co.company_logo ? `<img src="${esc(co.company_logo)}" alt="">` : ""}<b>${esc((co && co.company_name) || x.company || "")}</b></div>`;
+		return `<article class="letter-sheet ${paper() === "plain" ? "plain" : ""}" dir="${ltr ? "ltr" : "rtl"}">
+			${x.status === "Cancelled" ? `<div class="sp-draft">ملغى</div>` : x.name ? "" : `<div class="sp-draft">معاينة</div>`}
+			<header class="lt-head">${head}</header>
+			<div class="lt-meta">
+				<div>${L.no}: <span class="num">${esc(x.name || "—")}</span></div>
+				<div>${L.date}: <span class="num">${esc(String(x.letter_date || "").replace(/-/g, "/"))}</span>${ltr ? "" : "م"}</div>
+				${!ltr && x.hijri_date ? `<div>${L.hijri}: ${esc(x.hijri_date)}</div>` : ""}
+			</div>
+			${x.subject ? `<h1 class="lt-subject">${esc(x.subject)}</h1>` : ""}
+			${x.addressee ? `<div class="lt-to">${letterText(x.addressee)}</div>` : ""}
+			<div class="lt-body">${letterText(x.body)}</div>
+			${x.closing ? `<div class="lt-closing">${letterText(x.closing)}</div>` : ""}
+			${x.signature ? `<div class="lt-sign"><div><b>${esc(x.signer_title || "")}</b><div>${esc(x.signer_name || "")}</div><div class="lt-line">${L.sign}:</div></div><div class="lt-stamp">${L.stamp}</div></div>` : ""}
+			${x.acknowledgement ? `<div class="lt-ack"><b>${ltr ? "Employee acknowledgement" : "إقرار استلام"}</b>
+				<span>${ltr ? "Name" : "الاسم"}: ${esc(x.employee_name || "")}</span><span>${L.sign}:</span><span>${L.date}:</span></div>` : ""}
+			<footer class="lt-foot">${lh && lh.footer ? lh.footer : ""}</footer>
+		</article>`;
+	}
+
+	function paperSwitch() {
+		const p = paper();
+		return `<div class="chips" role="group" aria-label="نوع الورق">
+			<button class="btn sm ${p === "letterhead" ? "primary" : ""}" type="button" data-paper="letterhead">بالترويسة</button>
+			<button class="btn sm ${p === "plain" ? "primary" : ""}" type="button" data-paper="plain" title="للطباعة على ورق الشركة المطبوع: تُترك مساحة الترويسة فارغة">على ورق الشركة المطبوع</button></div>`;
+	}
+	function bindPaper(after) {
+		$$("[data-paper]").forEach((b) => (b.onclick = () => {
+			localStorage.setItem("sahl_letter_paper", b.dataset.paper);
+			$$("[data-paper]").forEach((x) => x.classList.toggle("primary", x === b));
+			$$(".letter-sheet").forEach((sh) => sh.classList.toggle("plain", b.dataset.paper === "plain"));
+			if (after) after();
+		}));
+	}
+
+	async function viewLetters(params) {
+		const tab = params.get("tab") || "letters", txt = params.get("q") || "", tpl = params.get("template") || "";
+		const x = await api("letters", { company: S.company, txt, template: tpl });
+		const usable = x.templates.filter((t) => t.enabled && (x.can_salary || !t.salary));
+		const link = (o) => "#/letters?" + new URLSearchParams({ tab, q: txt, template: tpl, ...o });
+		const rows = x.letters.map((r) => `<tr>
+			<td><a href="#/letter/${encodeURIComponent(r.name)}" class="num">${esc(r.name)}</a></td>
+			<td><a href="#/employee/${encodeURIComponent(r.employee)}"><b>${esc(r.employee_name)}</b></a> <small class="num" style="color:var(--muted)">${esc(r.employee)}</small></td>
+			<td>${esc(r.subject)}</td><td><span class="num">${esc(r.letter_date)}</span></td><td>${esc(r.issued_by || "")}</td>
+			<td>${pill(...(LETTER_STATUS[r.status] || [r.status]))}</td>
+			<td><a class="btn sm" href="#/letter/${encodeURIComponent(r.name)}">عرض وطباعة</a></td></tr>`).join("");
+		const trows = x.templates.map((t) => `<tr>
+			<td><a href="#/letters/template?id=${encodeURIComponent(t.name)}"><b>${esc(t.name)}</b></a></td><td>${esc(t.subject)}</td>
+			<td>${t.salary ? pill("فيه الراتب", "violet") : ""}</td><td class="n">${fmt(t.uses)}</td>
+			<td>${t.enabled ? pill("مفعّل", "blue") : pill("موقوف")}</td>
+			<td><a class="btn sm" href="#/letters/template?id=${encodeURIComponent(t.name)}">تعديل</a></td></tr>`).join("");
+		const html = `
+		<div class="head"><div><h1>الخطابات</h1><p>شهادات الخبرة وتعريف الراتب والإنذارات وغيرها، تُطبع على ورق الشركة ويُحفظ لكل خطاب رقم ونسخة</p></div>
+			<div class="actions">${x.can_edit && tab === "templates" ? `<a class="btn" href="#/letters/template">+ قالب جديد</a>` : ""}<a class="btn primary" href="#/letters/new">+ خطاب جديد</a></div></div>
+		<div class="lt-quick">${usable.map((t) => `<a class="card" href="#/letters/new?template=${encodeURIComponent(t.name)}"><b>${esc(t.name)}</b><span>${esc(t.subject)}</span></a>`).join("")}</div>
+		<nav class="tabs" aria-label="الخطابات">
+			<a href="${link({ tab: "letters" })}" ${tab === "letters" ? 'aria-current="page"' : ""}>الخطابات الصادرة <span class="count">${fmt(x.letters.length)}</span></a>
+			${x.can_edit ? `<a href="${link({ tab: "templates" })}" ${tab === "templates" ? 'aria-current="page"' : ""}>القوالب <span class="count">${fmt(x.templates.length)}</span></a>` : ""}</nav>
+		<section class="card">${tab === "templates" && x.can_edit ? `
+			<p class="hint" style="margin-bottom:10px">عدّل نص أي قالب أو أضف قالباً جديداً. الخطابات الصادرة لا تتغير بتعديل القالب.</p>
+			<div class="table-wrap"><table class="t"><thead><tr><th>القالب</th><th>العنوان</th><th></th><th class="n">صدر منه</th><th>الحالة</th><th></th></tr></thead>
+			<tbody>${trows || `<tr><td colspan="6" class="empty">لا توجد قوالب</td></tr>`}</tbody></table></div>` : `
+			<form class="toolbar" id="lt-f"><input type="search" name="q" value="${esc(txt)}" placeholder="ابحث باسم الموظف أو رقمه أو رقم الخطاب">
+				<select name="template"><option value="">كل الأنواع</option>${x.templates.map((t) => `<option ${t.name === tpl ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
+				<button class="btn" type="submit">بحث</button></form>
+			<div class="table-wrap"><table class="t"><thead><tr><th>الرقم</th><th>الموظف</th><th>الخطاب</th><th>التاريخ</th><th>أصدره</th><th>الحالة</th><th></th></tr></thead>
+			<tbody>${rows || `<tr><td colspan="7" class="empty">لا توجد خطابات بعد. ابدأ من «خطاب جديد».</td></tr>`}</tbody></table></div>`}</section>`;
+		return [html, () => {
+			const f = $("#lt-f");
+			if (f) f.onsubmit = (e) => { e.preventDefault(); location.hash = link({ q: f.q.value.trim(), template: f.template.value }); };
+		}];
+	}
+
+	async function viewNewLetter(params) {
+		const x = await api("letters", { company: S.company, txt: "~none~" });
+		const usable = x.templates.filter((t) => t.enabled && (x.can_salary || !t.salary));
+		let emp = params.get("employee") || "", empName = "";
+		if (emp) { const hit = await api("letter_employees", { txt: emp }); const e = hit.find((r) => r.name === emp); empName = e ? e.employee_name : emp; }
+		const tpl0 = params.get("template") || "";
+		const html = `
+		<div class="head no-print"><div><h1>خطاب جديد</h1><p><a href="#/letters">الخطابات</a> · اختر الموظف ونوع الخطاب، راجع النص، ثم أصدره</p></div>
+			<div class="actions">${paperSwitch()}</div></div>
+		<div class="lt-layout">
+			<form class="card lt-form no-print" id="lf" novalidate>
+				<div class="fields">
+					<label class="field" style="position:relative">الموظف<input id="emp" autocomplete="off" value="${esc(empName)}" placeholder="الاسم أو الرقم أو رقم الهوية"><div class="suggest" id="emp-list" hidden></div></label>
+					<label class="field">نوع الخطاب<select name="template"><option value="">اختر…</option>${usable.map((t) => `<option ${t.name === tpl0 ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
+					<label class="field">التاريخ<input type="date" name="letter_date" value="${esc(S.boot.today)}"></label>
+				</div>
+				<div id="lt-ask"></div>
+				<div id="lt-edit" hidden>
+					<label class="field">العنوان<input name="subject"></label>
+					<label class="field">موجّه إلى<textarea name="addressee" rows="2"></textarea></label>
+					<label class="field">نص الخطاب <span class="hint">سطر فارغ = فقرة جديدة · **نص** = خط عريض</span><textarea name="body" rows="14"></textarea></label>
+					<label class="field">الختام<input name="closing"></label>
+					<div class="fields">
+						<label class="field">الموقّع<input name="signer_name"></label>
+						<label class="field">صفته<input name="signer_title"></label>
+					</div>
+					<label class="check"><input type="checkbox" name="signature"> مكان التوقيع والختم</label>
+					<label class="check"><input type="checkbox" name="acknowledgement"> إقرار استلام من الموظف</label>
+					<p class="hint" id="lt-manual" hidden>عدّلت النص يدوياً، فلن يتغير عند تعديل الحقول أعلاه. <button class="btn sm" type="button" id="lt-reset">إعادة النص من القالب</button></p>
+					<div class="form-foot"><button class="btn primary" type="submit">إصدار الخطاب</button></div>
+				</div>
+			</form>
+			<div class="lt-preview" id="lt-prev"><div class="card empty">اختر الموظف ونوع الخطاب لتظهر المعاينة هنا</div></div>
+		</div>`;
+		return [html, () => {
+			const form = $("#lf");
+			let picked = emp, prep = null, manual = false, extra = {}, timer;
+			const val = () => ({
+				name: "", status: "", company: prep && prep.company, employee_name: prep && prep.employee_name, direction: prep ? prep.direction : "rtl",
+				letter_date: form.letter_date.value, hijri_date: hijriOf(form.letter_date.value),
+				subject: form.subject.value, addressee: form.addressee.value, body: form.body.value, closing: form.closing.value,
+				signer_name: form.signer_name.value, signer_title: form.signer_title.value,
+				signature: form.signature.checked ? 1 : 0, acknowledgement: form.acknowledgement.checked ? 1 : 0,
+			});
+			const paint = () => { if (prep) $("#lt-prev").innerHTML = letterSheet(val(), prep.letterhead, prep.company_info); };
+			const askBox = () => {
+				const keys = [...new Set([...(prep.ask || []), ...(prep.missing || [])])];
+				$("#lt-ask").innerHTML = keys.length ? `<fieldset class="lt-ask"><legend>بيانات يطلبها الخطاب</legend><div class="fields">${keys.map((k) =>
+					`<label class="field">${esc(k)}<input data-key="${esc(k)}" value="${esc(extra[k] || "")}"></label>`).join("")}</div></fieldset>` : "";
+			};
+			const load = async (keepFocus) => {
+				if (!picked || !form.template.value) { $("#lt-edit").hidden = true; return; }
+				try {
+					prep = await api("letter_prepare", { employee: picked, template: form.template.value, letter_date: form.letter_date.value,
+						hijri_date: hijriOf(form.letter_date.value), values: JSON.stringify(extra) });
+				} catch (e) { toast(e.message, true); return; }
+				if (!manual) ["subject", "addressee", "body", "closing"].forEach((k) => (form[k].value = prep[k] || ""));
+				if (!form.signer_title.value && !form.signer_name.value) { form.signer_name.value = prep.signer_name || ""; form.signer_title.value = prep.signer_title || ""; }
+				form.signature.checked = !!prep.signature; form.acknowledgement.checked = !!prep.acknowledgement;
+				if (!keepFocus) askBox();
+				$("#lt-edit").hidden = false;
+				paint();
+			};
+			bindEmpSearch($("#emp"), $("#emp-list"), (e) => { picked = e ? e.name : ""; if (e) { manual = false; load(); } }, "letter_employees");
+			form.template.onchange = () => { manual = false; extra = {}; $("#lt-manual").hidden = true; load(); };
+			form.letter_date.onchange = () => load(true);
+			$("#lt-ask").addEventListener("input", (e) => {
+				const k = e.target.dataset.key; if (!k) return;
+				extra[k] = e.target.value; clearTimeout(timer); timer = setTimeout(() => load(true), 350);
+			});
+			form.addEventListener("input", (e) => {
+				if (["subject", "addressee", "body", "closing"].includes(e.target.name)) { manual = true; $("#lt-manual").hidden = false; }
+				if (!e.target.dataset.key) paint();
+			});
+			form.addEventListener("change", (e) => { if (e.target.type === "checkbox") paint(); });
+			$("#lt-reset").onclick = () => { manual = false; $("#lt-manual").hidden = true; load(true); };
+			bindPaper(paint);
+			form.onsubmit = async (ev) => {
+				ev.preventDefault();
+				if (!prep) return;
+				const v = val();
+				const left = (v.addressee + v.body + v.closing + v.subject).match(/\{\{(.+?)\}\}/g);
+				if (left && !confirm(`ما زالت في النص حقول لم تُعبّأ: ${[...new Set(left)].join("، ")}. إصدار الخطاب كما هو؟`)) return;
+				const btn = form.querySelector("[type=submit]");
+				if (btn.disabled) return;
+				btn.disabled = true;
+				try {
+					const name = await api("letter_issue", { data: JSON.stringify({ ...v, employee: picked, template: form.template.value, values: extra }) }, true);
+					toast("تم إصدار الخطاب");
+					location.hash = `#/letter/${encodeURIComponent(name)}`;
+				} catch (e) { toast(e.message, true); btn.disabled = false; }
+			};
+			if (picked && form.template.value) load();
+		}];
+	}
+
+	async function viewLetter(id) {
+		const x = await api("letter", { id });
+		const html = `
+		<div class="head no-print"><div><h1>${esc(x.subject)} <span class="num">${esc(x.name)}</span> ${pill(...(LETTER_STATUS[x.status] || [x.status]))}</h1>
+			<p><a href="#/letters">الخطابات</a> · <a href="#/employee/${encodeURIComponent(x.employee)}">${esc(x.employee_name)}</a> · أصدره ${esc(x.issued_by || "")}
+			${x.status === "Cancelled" ? ` · ألغاه ${esc(x.cancelled_by || "")} في <span class="num">${esc(String(x.cancelled_on || "").slice(0, 16))}</span>` : ""}</p></div>
+			<div class="actions">${paperSwitch()}
+				${x.can_cancel ? `<button class="btn danger" type="button" id="lt-cancel">إلغاء الخطاب</button>` : ""}
+				<a class="btn" href="#/letters/new?${new URLSearchParams({ employee: x.employee, template: x.template || "" })}">خطاب مماثل</a>
+				<button class="btn primary" type="button" data-print>طباعة / PDF</button></div></div>
+		<div class="lt-preview">${letterSheet(x, x.letterhead, x.company_info)}</div>`;
+		return [html, () => {
+			bindPaper();
+			const b = $("#lt-cancel");
+			if (b) b.onclick = async () => {
+				if (!confirm("إلغاء هذا الخطاب؟ يبقى محفوظاً بحالة «ملغى»، ويُطبع عليه «ملغى».")) return;
+				try { await api("letter_cancel", { id: x.name }, true); toast("تم إلغاء الخطاب"); show(); } catch (e) { toast(e.message, true); }
+			};
+		}];
+	}
+
+	async function viewLetterTemplate(params) {
+		const id = params.get("id") || "";
+		const t = await api("letter_template", { id });
+		const v = id ? t : { enabled: 1, signature: 1, direction: "rtl", sort_order: 50 };
+		const chips = Object.entries(t.fields).map(([k, hint]) => `<button class="btn sm" type="button" data-ins="${esc(k)}" title="${esc(hint)}">${esc(k)}</button>`).join("");
+		const html = `
+		<div class="head"><div><h1>${id ? `قالب: ${esc(id)}` : "قالب خطاب جديد"}</h1><p><a href="#/letters?tab=templates">قوالب الخطابات</a></p></div>
+			<div class="actions">${id ? `<button class="btn danger" type="button" id="tp-del">حذف</button>` : ""}</div></div>
+		<div class="lt-layout">
+			<form class="card lt-form" id="tf" novalidate>
+				<div class="fields">
+					<label class="field">اسم القالب<input name="template_name" value="${esc(v.template_name || "")}" required></label>
+					<label class="field">العنوان المطبوع<input name="subject" value="${esc(v.subject || "")}" required></label>
+					<label class="field">اللغة<select name="direction"><option value="rtl">عربي</option><option value="ltr" ${v.direction === "ltr" ? "selected" : ""}>English</option></select></label>
+					<label class="field">الترتيب<input name="sort_order" type="number" value="${esc(v.sort_order || 0)}"></label>
+				</div>
+				<label class="field">موجّه إلى<textarea name="addressee" rows="2">${esc(v.addressee || "")}</textarea></label>
+				<label class="field">نص الخطاب<textarea name="body" rows="16" required>${esc(v.body || "")}</textarea></label>
+				<label class="field">الختام<input name="closing" value="${esc(v.closing || "")}"></label>
+				<label class="check"><input type="checkbox" name="enabled" ${v.enabled ? "checked" : ""}> مفعّل</label>
+				<label class="check"><input type="checkbox" name="signature" ${v.signature ? "checked" : ""}> مكان التوقيع والختم</label>
+				<label class="check"><input type="checkbox" name="acknowledgement" ${v.acknowledgement ? "checked" : ""}> إقرار استلام من الموظف (للإنذارات ولفت النظر)</label>
+				<div class="form-foot"><button class="btn primary" type="submit">حفظ القالب</button></div>
+			</form>
+			<aside class="card lt-help">
+				<h2>الحقول</h2>
+				<p class="hint">اضغط حقلاً ليُضاف حيث المؤشر. تُعبّأ تلقائياً من بيانات الموظف.</p>
+				<div class="chips">${chips}</div>
+				<h2 style="margin-top:16px">المذكر والمؤنث</h2>
+				<p class="hint"><code>{{يعمل|تعمل}}</code>: الكلمة الأولى للموظف، والثانية للموظفة.</p>
+				<h2 style="margin-top:16px">حقول تُكتب عند الإصدار</h2>
+				<p class="hint">أي اسم آخر بين قوسين، مثل <code>{{الغرض}}</code> أو <code>{{الجهة المقدمة لها}}</code>، يظهر خانةً يكتبها الموظف المختص عند إصدار الخطاب.</p>
+				<h2 style="margin-top:16px">التنسيق</h2>
+				<p class="hint">سطر فارغ يبدأ فقرة جديدة، و<code>**نص**</code> يجعله عريضاً. حقول الراتب والبنك لا يراها إلا من له صلاحية الرواتب.</p>
+			</aside>
+		</div>`;
+		return [html, () => {
+			const form = $("#tf");
+			let last = form.body;
+			form.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[name=closing], input[name=subject]")) last = e.target; });
+			$$("[data-ins]").forEach((b) => (b.onclick = () => {
+				const s = last.selectionStart ?? last.value.length, ins = `{{${b.dataset.ins}}}`;
+				last.value = last.value.slice(0, s) + ins + last.value.slice(last.selectionEnd ?? s);
+				last.focus(); last.selectionStart = last.selectionEnd = s + ins.length;
+			}));
+			form.onsubmit = async (e) => {
+				e.preventDefault();
+				const data = Object.fromEntries(new FormData(form));
+				["enabled", "signature", "acknowledgement"].forEach((k) => (data[k] = form[k].checked ? 1 : 0));
+				data.name = id;
+				try { const name = await api("letter_template_save", { data: JSON.stringify(data) }, true); toast("تم حفظ القالب"); location.hash = `#/letters/template?id=${encodeURIComponent(name)}`; if (name === id) show(); }
+				catch (err) { toast(err.message, true); }
+			};
+			const del = $("#tp-del");
+			if (del) del.onclick = async () => {
+				if (!confirm("حذف القالب؟ إن صدرت منه خطابات فسيُوقف بدل حذفه، وتبقى الخطابات كما هي.")) return;
+				try { const r = await api("letter_template_delete", { id }, true); toast(r === "disabled" ? "صدرت منه خطابات، فأُوقف بدل حذفه" : "تم حذف القالب"); location.hash = "#/letters?tab=templates"; }
+				catch (err) { toast(err.message, true); }
+			};
+		}];
+	}
+
 	// --------------------------------------------------------------- router
 	const VIEWS = {
 		"": viewHome, requests: viewRequests, employees: viewEmployees, "employees/new": viewNewEmployee,
@@ -1990,6 +2268,7 @@
 		attendance: viewAttendance, payroll: viewPayroll, gosi: viewGosi, alerts: viewAlerts,
 		"payroll/groups": viewGroups, contracts: viewContracts, "leaves/year": viewLeaveYear,
 		reports: viewReports, "reports/employee": viewReportEmployee, "reports/leaves": viewReportLeaves, "reports/financial": viewReportFinancial, "reports/attendance": viewReportAttendance, eos: viewEosList, "eos/calc": viewEos,
+		letters: viewLetters, "letters/new": viewNewLetter, "letters/template": viewLetterTemplate,
 	};
 	let seq = 0;
 
@@ -1998,8 +2277,9 @@
 		let view = VIEWS[path];
 		if (!view && path.startsWith("employee/")) { const id = decodeURIComponent(path.slice(9)); view = (pp) => viewProfile(id, pp); }
 		if (!view && path.startsWith("slip/")) { const id = decodeURIComponent(path.slice(5)); view = () => viewSlip(id); }
+		if (!view && path.startsWith("letter/")) { const id = decodeURIComponent(path.slice(7)); view = () => viewLetter(id); }
 		view = view || viewHome;
-		const key = path.startsWith("slip/") ? "slip" : path;
+		const key = path.startsWith("slip/") ? "slip" : path.startsWith("letter/") ? "letter" : path;
 		if (!opens(key)) view = () => `<div class="card err-box">ليست لديك صلاحية لهذه الصفحة. اطلب من مدير الموارد البشرية إضافة الدور المناسب لحسابك.</div>`;
 		const my = ++seq;
 		renderSide();

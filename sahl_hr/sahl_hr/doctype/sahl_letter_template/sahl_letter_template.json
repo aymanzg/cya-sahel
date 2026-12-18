@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-18 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-18 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sahl HR",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "name": "Sahl Letter Template",
+ "autoname": "field:template_name",
+ "naming_rule": "By fieldname",
+ "title_field": "template_name",
+ "fields": [
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "label": "Template Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "idx": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "reqd": 1,
+   "idx": 2
+  },
+  {
+   "fieldname": "addressee",
+   "fieldtype": "Small Text",
+   "label": "Addressee",
+   "idx": 3
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "options": "rtl\nltr",
+   "default": "rtl",
+   "idx": 4
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1,
+   "idx": 5
+  },
+  {
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "label": "Sort Order",
+   "idx": 6
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": null,
+   "idx": 7
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Long Text",
+   "label": "Body",
+   "reqd": 1,
+   "idx": 8
+  },
+  {
+   "fieldname": "closing",
+   "fieldtype": "Small Text",
+   "label": "Closing",
+   "idx": 9
+  },
+  {
+   "fieldname": "signature",
+   "fieldtype": "Check",
+   "label": "Show Signature",
+   "default": "1",
+   "idx": 10
+  },
+  {
+   "fieldname": "acknowledgement",
+   "fieldtype": "Check",
+   "label": "Employee Acknowledgement",
+   "idx": 11
+  }
+ ],
+ "field_order": [
+  "template_name",
+  "subject",
+  "addressee",
+  "direction",
+  "enabled",
+  "sort_order",
+  "column_break_1",
+  "body",
+  "closing",
+  "signature",
+  "acknowledgement"
+ ]
+}

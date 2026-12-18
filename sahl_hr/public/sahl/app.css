@@ -406,3 +406,51 @@ table.t td .num, table.t td .btn, table.t td .pill { white-space: nowrap; }
 	.report.compact table.rp-t th, .report.compact table.rp-t td { padding: 1.5px 6px; font-size: 10px; }
 	.report.compact .sp-info > div { padding: 4px 10px; }
 }
+
+/* letters */
+.lt-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 16px 0; }
+.lt-quick a { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-decoration: none; color: var(--ink); }
+.lt-quick a:hover { border-color: var(--brand, #2F42DD); }
+.lt-quick span { font-size: 12px; color: var(--soft); }
+.lt-layout { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 16px; align-items: start; margin-top: 16px; }
+.lt-form { display: flex; flex-direction: column; gap: 12px; }
+.lt-form textarea { width: 100%; font: inherit; line-height: 1.7; color: var(--ink); }
+.lt-ask { border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 10px 12px; }
+.lt-help code { direction: rtl; unicode-bidi: isolate; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+.lt-help h2 { font-size: 14px; margin-bottom: 6px; }
+.lt-preview { overflow: auto; }
+@media (max-width: 1100px) { .lt-layout { grid-template-columns: 1fr; } }
+
+.letter-sheet { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 18mm 34mm; background: #fff; color: #111;
+	box-shadow: 0 6px 24px rgba(27,31,59,.12); font-size: 14.5px; line-height: 1.95; display: flex; flex-direction: column; }
+.letter-sheet .lt-head { margin: 0 -10mm 6mm; min-height: 22mm; }
+.letter-sheet .lt-head img, .letter-sheet .lt-foot img { width: 100%; height: auto; max-height: 34mm; object-fit: contain; display: block; }
+.lt-plainhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #8a1538; padding-bottom: 6px; font-size: 16px; }
+.lt-plainhead img { max-height: 18mm; max-width: 50mm; object-fit: contain; }
+.letter-sheet .lt-foot { position: absolute; inset-inline: 8mm; bottom: 6mm; }
+.letter-sheet.plain .lt-head, .letter-sheet.plain .lt-foot { visibility: hidden; }
+.lt-meta { display: flex; flex-direction: column; align-items: flex-start; font-size: 13px; line-height: 1.7; margin-bottom: 6mm; }
+.lt-subject { text-align: center; font-size: 19px; margin: 0 0 6mm; text-decoration: underline; text-underline-offset: 6px; }
+.lt-to { font-weight: 700; margin-bottom: 4mm; }
+.lt-body p, .lt-to p, .lt-closing p { margin: 0 0 3.5mm; text-align: justify; }
+.lt-closing { margin-top: 2mm; }
+.letter-sheet mark { background: #fff2b3; padding: 0 3px; border-radius: 3px; }
+.lt-sign { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10mm; }
+.lt-sign > div:first-child { text-align: center; min-width: 60mm; margin-inline-start: auto; order: 2; }
+.lt-line { margin-top: 12mm; border-top: 1px dotted #555; padding-top: 2px; font-size: 12px; color: #444; }
+.lt-stamp { order: 1; width: 34mm; height: 34mm; border: 1px dashed #bbb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #aaa; font-size: 12px; }
+.lt-ack { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 10px; margin-top: 10mm; padding-top: 4mm; border-top: 1px solid #999; font-size: 12.5px; }
+.letter-sheet .sp-draft { position: absolute; top: 45%; inset-inline: 0; text-align: center; font-size: 90px; color: rgba(200,0,0,.1); transform: rotate(-20deg); pointer-events: none; }
+
+@media print {
+	@page letter { size: A4; margin: 0; }
+	body:has(.letter-sheet) .side, body:has(.letter-sheet) .no-print, body:has(.letter-sheet) .toast { display: none !important; }
+	body:has(.letter-sheet) .shell { display: block; padding: 0; max-width: none; }
+	body:has(.letter-sheet) .main { padding: 0; }
+	.lt-preview { overflow: visible; }
+	.letter-sheet { page: letter; box-shadow: none; margin: 0; width: 210mm; min-height: 296mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.letter-sheet mark { background: none; }
+	.letter-sheet .sp-draft { display: block; }
+}
+@media screen { .lt-layout .letter-sheet { zoom: .72; } }
+@media screen and (max-width: 1100px) { .lt-layout .letter-sheet { zoom: 1; } }

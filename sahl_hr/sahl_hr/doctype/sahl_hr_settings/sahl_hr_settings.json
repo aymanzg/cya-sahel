@@ -29,7 +29,11 @@
   "sick_partial_paid",
   "sick_unpaid_days",
   "section_gosi",
-  "gosi_max_base"
+  "gosi_max_base",
+  "section_letters",
+  "letter_signer_name",
+  "letter_signer_title",
+  "letter_company_names"
  ],
  "fields": [
   {
@@ -192,11 +196,33 @@
    "label": "Maximum contribution base",
    "default": "45000",
    "idx": 16
+  },
+  {
+   "fieldname": "section_letters",
+   "fieldtype": "Section Break",
+   "label": "Letters"
+  },
+  {
+   "fieldname": "letter_signer_name",
+   "fieldtype": "Data",
+   "label": "Letter Signer Name"
+  },
+  {
+   "fieldname": "letter_signer_title",
+   "fieldtype": "Data",
+   "label": "Letter Signer Title",
+   "default": "مدير الموارد البشرية"
+  },
+  {
+   "fieldname": "letter_company_names",
+   "fieldtype": "Long Text",
+   "label": "Company Names in Letters",
+   "description": "JSON: company -> name printed in letters"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 22:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sahl HR",
  "name": "Sahl HR Settings",

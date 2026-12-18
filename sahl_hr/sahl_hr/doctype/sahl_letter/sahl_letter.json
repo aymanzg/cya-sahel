@@ -1,0 +1,225 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-18 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-18 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sahl HR",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "name": "Sahl Letter",
+ "autoname": "LTR-.YYYY.-.####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "subject",
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "idx": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "in_list_view": 1,
+   "idx": 2
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "idx": 3
+  },
+  {
+   "fieldname": "template",
+   "fieldtype": "Link",
+   "label": "Template",
+   "options": "Sahl Letter Template",
+   "in_standard_filter": 1,
+   "idx": 4
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "in_list_view": 1,
+   "idx": 5
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Issued\nCancelled",
+   "default": "Issued",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "idx": 6
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "idx": 7
+  },
+  {
+   "fieldname": "letter_date",
+   "fieldtype": "Date",
+   "label": "Letter Date",
+   "reqd": 1,
+   "idx": 8
+  },
+  {
+   "fieldname": "hijri_date",
+   "fieldtype": "Data",
+   "label": "Hijri Date",
+   "idx": 9
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Data",
+   "label": "Direction",
+   "idx": 10
+  },
+  {
+   "fieldname": "signer_name",
+   "fieldtype": "Data",
+   "label": "Signer Name",
+   "idx": 11
+  },
+  {
+   "fieldname": "signer_title",
+   "fieldtype": "Data",
+   "label": "Signer Title",
+   "idx": 12
+  },
+  {
+   "fieldname": "section_text",
+   "fieldtype": "Section Break",
+   "label": "Text",
+   "idx": 13
+  },
+  {
+   "fieldname": "addressee",
+   "fieldtype": "Small Text",
+   "label": "Addressee",
+   "idx": 14
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Long Text",
+   "label": "Body",
+   "idx": 15
+  },
+  {
+   "fieldname": "closing",
+   "fieldtype": "Small Text",
+   "label": "Closing",
+   "idx": 16
+  },
+  {
+   "fieldname": "signature",
+   "fieldtype": "Check",
+   "label": "Show Signature",
+   "idx": 17
+  },
+  {
+   "fieldname": "acknowledgement",
+   "fieldtype": "Check",
+   "label": "Employee Acknowledgement",
+   "idx": 18
+  },
+  {
+   "fieldname": "section_meta",
+   "fieldtype": "Section Break",
+   "label": "Details",
+   "idx": 19
+  },
+  {
+   "fieldname": "values",
+   "fieldtype": "Long Text",
+   "label": "Values",
+   "idx": 20
+  },
+  {
+   "fieldname": "issued_by",
+   "fieldtype": "Data",
+   "label": "Issued By",
+   "idx": 21
+  },
+  {
+   "fieldname": "cancelled_by",
+   "fieldtype": "Data",
+   "label": "Cancelled By",
+   "idx": 22
+  },
+  {
+   "fieldname": "cancelled_on",
+   "fieldtype": "Datetime",
+   "label": "Cancelled On",
+   "idx": 23
+  }
+ ],
+ "field_order": [
+  "employee",
+  "employee_name",
+  "company",
+  "template",
+  "subject",
+  "status",
+  "column_break_1",
+  "letter_date",
+  "hijri_date",
+  "direction",
+  "signer_name",
+  "signer_title",
+  "section_text",
+  "addressee",
+  "body",
+  "closing",
+  "signature",
+  "acknowledgement",
+  "section_meta",
+  "values",
+  "issued_by",
+  "cancelled_by",
+  "cancelled_on"
+ ]
+}
