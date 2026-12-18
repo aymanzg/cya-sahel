@@ -1,0 +1,229 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-11 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enable_engine",
+  "section_categories",
+  "default_category",
+  "grade_categories",
+  "section_days",
+  "late_fraction",
+  "section_advances",
+  "postpone_advance_on_leave",
+  "section_leave_accrual",
+  "leave_accrual_enabled",
+  "accrual_start",
+  "long_service_years",
+  "column_break_accrual",
+  "annual_days_short",
+  "annual_days_long",
+  "section_sick",
+  "sick_leave_types",
+  "sick_window_days",
+  "sick_full_days",
+  "column_break_sick",
+  "sick_partial_days",
+  "sick_partial_paid",
+  "sick_unpaid_days",
+  "section_gosi",
+  "gosi_max_base"
+ ],
+ "fields": [
+  {
+   "fieldname": "enable_engine",
+   "fieldtype": "Check",
+   "label": "Use Sahl payroll engine",
+   "default": "1",
+   "description": "When off, salary slips are calculated by plain HRMS",
+   "idx": 1
+  },
+  {
+   "fieldname": "section_categories",
+   "fieldtype": "Section Break",
+   "label": "Employee categories",
+   "idx": 2
+  },
+  {
+   "fieldname": "default_category",
+   "fieldtype": "Select",
+   "label": "Default Category",
+   "options": "staff\nworker",
+   "default": "staff",
+   "idx": 3
+  },
+  {
+   "fieldname": "grade_categories",
+   "fieldtype": "Table",
+   "label": "Grade Categories",
+   "options": "Sahl Grade Category",
+   "idx": 4
+  },
+  {
+   "fieldname": "section_days",
+   "fieldtype": "Section Break",
+   "label": "Payable days",
+   "idx": 5
+  },
+  {
+   "fieldname": "late_fraction",
+   "fieldtype": "Float",
+   "label": "Day fraction per late arrival or early leave",
+   "default": "0.25",
+   "idx": 6
+  },
+  {
+   "fieldname": "section_advances",
+   "fieldtype": "Section Break",
+   "label": "Advances"
+  },
+  {
+   "fieldname": "postpone_advance_on_leave",
+   "fieldtype": "Check",
+   "default": "1",
+   "label": "Postpone advance installments during leave",
+   "description": "When a leave covering more than half a month is approved, that month's installment moves to the end of the plan"
+  },
+  {
+   "fieldname": "section_leave_accrual",
+   "fieldtype": "Section Break",
+   "label": "Annual Leave Accrual"
+  },
+  {
+   "fieldname": "leave_accrual_enabled",
+   "fieldtype": "Check",
+   "default": "1",
+   "label": "Accrue annual leave monthly",
+   "description": "Adds the month's leave days to each active employee's allocation at month end"
+  },
+  {
+   "fieldname": "accrual_start",
+   "fieldtype": "Date",
+   "default": "2027-01-01",
+   "label": "Accrual starts"
+  },
+  {
+   "fieldname": "long_service_years",
+   "fieldtype": "Float",
+   "default": "5",
+   "label": "Years of service for the long entitlement"
+  },
+  {
+   "fieldname": "column_break_accrual",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "annual_days_short",
+   "fieldtype": "Float",
+   "default": "21",
+   "label": "Annual days before the long entitlement"
+  },
+  {
+   "fieldname": "annual_days_long",
+   "fieldtype": "Float",
+   "default": "30",
+   "label": "Annual days after the long entitlement"
+  },
+  {
+   "fieldname": "section_sick",
+   "fieldtype": "Section Break",
+   "label": "Sick leave (Labor Law art. 117)",
+   "idx": 7
+  },
+  {
+   "fieldname": "sick_leave_types",
+   "fieldtype": "Table",
+   "label": "Sick Leave Types",
+   "options": "Sahl Sick Leave Type",
+   "idx": 8
+  },
+  {
+   "fieldname": "sick_window_days",
+   "fieldtype": "Int",
+   "label": "Sick year length (days)",
+   "default": "365",
+   "idx": 9
+  },
+  {
+   "fieldname": "sick_full_days",
+   "fieldtype": "Int",
+   "label": "Days at full pay",
+   "default": "30",
+   "idx": 10
+  },
+  {
+   "fieldname": "column_break_sick",
+   "fieldtype": "Column Break",
+   "label": "",
+   "idx": 11
+  },
+  {
+   "fieldname": "sick_partial_days",
+   "fieldtype": "Int",
+   "label": "Days at partial pay",
+   "default": "60",
+   "idx": 12
+  },
+  {
+   "fieldname": "sick_partial_paid",
+   "fieldtype": "Float",
+   "label": "Paid fraction in partial stage",
+   "default": "0.75",
+   "idx": 13
+  },
+  {
+   "fieldname": "sick_unpaid_days",
+   "fieldtype": "Int",
+   "label": "Days without pay",
+   "default": "30",
+   "idx": 14
+  },
+  {
+   "fieldname": "section_gosi",
+   "fieldtype": "Section Break",
+   "label": "GOSI",
+   "idx": 15
+  },
+  {
+   "fieldname": "gosi_max_base",
+   "fieldtype": "Currency",
+   "label": "Maximum contribution base",
+   "default": "45000",
+   "idx": 16
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-11 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sahl HR",
+ "name": "Sahl HR Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1
+}

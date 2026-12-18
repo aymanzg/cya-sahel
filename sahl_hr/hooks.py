@@ -5,6 +5,35 @@ app_description = "Saudi HR and payroll engine on top of HRMS, with a simple int
 app_email = "apps@wkksa.com"
 app_license = "mit"
 
+required_apps = ["erpnext", "hrms"]
+
+add_to_apps_screen = [
+	{
+		"name": "sahl_hr",
+		"logo": "/assets/sahl_hr/images/sahl-logo.svg",
+		"title": "سهل HR",
+		"route": "/sahl",
+		"has_permission": "sahl_hr.api.can_open_app",
+	}
+]
+
+after_install = "sahl_hr.setup.install.after_install"
+before_uninstall = "sahl_hr.setup.install.before_uninstall"
+
+override_doctype_class = {
+	"Salary Slip": "sahl_hr.overrides.salary_slip.SahlSalarySlip",
+}
+
+doc_events = {
+	"Employee": {
+		"validate": "sahl_hr.payroll.set_gosi_group_if_missing",
+	},
+	"Leave Application": {
+		"on_submit": ["sahl_hr.advances.on_leave_submit", "sahl_hr.leave_accrual.on_leave_change"],
+		"on_cancel": "sahl_hr.leave_accrual.on_leave_change",
+	},
+}
+
 # Apps
 # ------------------
 
@@ -153,6 +182,14 @@ app_license = "mit"
 
 # Scheduled Tasks
 # ---------------
+
+scheduler_events = {
+	"daily": ["sahl_hr.contracts.roll_contract_ends", "sahl_hr.leave_accrual.daily"],
+}
+
+after_migrate = ["sahl_hr.setup.install.after_migrate"]
+
+after_request = ["sahl_hr.security.add_headers"]
 
 # scheduler_events = {
 # 	"all": [

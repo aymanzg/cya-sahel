@@ -1,0 +1,231 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "EOS-.YYYY.-.####",
+ "creation": "2026-12-15 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "department",
+  "company",
+  "column_break_1",
+  "end_date",
+  "reason",
+  "reason_label",
+  "contract",
+  "status",
+  "section_amounts",
+  "wage",
+  "service_years",
+  "award",
+  "column_break_2",
+  "leave_amount",
+  "last_days_amount",
+  "net",
+  "section_data",
+  "inputs",
+  "snapshot",
+  "approved_by",
+  "approved_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "idx": 1,
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "idx": 2,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department",
+   "idx": 3
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "idx": 4,
+   "options": "Company"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": "",
+   "idx": 5
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date",
+   "idx": 6,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Data",
+   "label": "Reason",
+   "idx": 7
+  },
+  {
+   "fieldname": "reason_label",
+   "fieldtype": "Data",
+   "label": "Reason Label",
+   "idx": 8
+  },
+  {
+   "fieldname": "contract",
+   "fieldtype": "Data",
+   "label": "Contract",
+   "idx": 9
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "idx": 10,
+   "options": "Draft\nApproved\nCancelled",
+   "in_list_view": 1,
+   "default": "Draft",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "section_amounts",
+   "fieldtype": "Section Break",
+   "label": "Amounts",
+   "idx": 11
+  },
+  {
+   "fieldname": "wage",
+   "fieldtype": "Currency",
+   "label": "Wage",
+   "idx": 12
+  },
+  {
+   "fieldname": "service_years",
+   "fieldtype": "Float",
+   "label": "Service Years",
+   "idx": 13
+  },
+  {
+   "fieldname": "award",
+   "fieldtype": "Currency",
+   "label": "End of Service Award",
+   "idx": 14,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "label": "",
+   "idx": 15
+  },
+  {
+   "fieldname": "leave_amount",
+   "fieldtype": "Currency",
+   "label": "Leave Encashment",
+   "idx": 16
+  },
+  {
+   "fieldname": "last_days_amount",
+   "fieldtype": "Currency",
+   "label": "Last Days Pay",
+   "idx": 17
+  },
+  {
+   "fieldname": "net",
+   "fieldtype": "Currency",
+   "label": "Net Settlement",
+   "idx": 18,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_data",
+   "fieldtype": "Section Break",
+   "label": "Data",
+   "idx": 19
+  },
+  {
+   "fieldname": "inputs",
+   "fieldtype": "Long Text",
+   "label": "Inputs",
+   "idx": 20,
+   "read_only": 1
+  },
+  {
+   "fieldname": "snapshot",
+   "fieldtype": "Long Text",
+   "label": "Snapshot",
+   "idx": 21,
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "idx": 22,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "idx": 23,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-15 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sahl HR",
+ "name": "Sahl End of Service",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}
