@@ -33,7 +33,9 @@
   "section_letters",
   "letter_signer_name",
   "letter_signer_title",
-  "letter_company_names"
+  "letter_company_names",
+  "letter_company_names_en",
+  "designation_translations"
  ],
  "fields": [
   {
@@ -218,11 +220,23 @@
    "fieldtype": "Long Text",
    "label": "Company Names in Letters",
    "description": "JSON: company -> name printed in letters"
+  },
+  {
+   "fieldname": "letter_company_names_en",
+   "fieldtype": "Long Text",
+   "label": "Company Names in Letter Translations",
+   "description": "JSON: company -> name printed in translated letters (Latin letters)"
+  },
+  {
+   "fieldname": "designation_translations",
+   "fieldtype": "Long Text",
+   "label": "Job Title Translations",
+   "description": "JSON: job title -> {en, ur, bn, tl}; overrides the built-in list"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sahl HR",
  "name": "Sahl HR Settings",

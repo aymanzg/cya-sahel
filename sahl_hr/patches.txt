@@ -6,3 +6,5 @@
 # Patches added in this section will be executed after doctypes are migrated
 sahl_hr.patches.continuous_leave_balance
 sahl_hr.patches.letters_setup
+sahl_hr.patches.letters_translations
+sahl_hr.patches.letters_translations_all

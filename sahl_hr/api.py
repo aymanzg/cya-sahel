@@ -1982,8 +1982,10 @@ def get_settings():
 def _letter_companies():
 	from sahl_hr import letters
 
-	names = letters.company_names()
-	return [{"company": c, "name": n} for c, n in names.items()]
+	from sahl_hr import letter_i18n
+
+	names, en = letters.company_names(), letter_i18n.company_names_en()
+	return [{"company": c, "name": n, "name_en": en.get(c) or ""} for c, n in names.items()]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2006,6 +2008,8 @@ def save_settings(data):
 		s.set(k, (d.get(k) or "").strip())
 	if d.get("letter_companies") is not None:
 		s.letter_company_names = json.dumps({c: (n or "").strip() for c, n in (d.get("letter_companies") or {}).items() if (n or "").strip()}, ensure_ascii=False)
+	if d.get("letter_companies_en") is not None:
+		s.letter_company_names_en = json.dumps({c: (n or "").strip() for c, n in (d.get("letter_companies_en") or {}).items() if (n or "").strip()}, ensure_ascii=False)
 	s.default_category = d.default_category if d.default_category in ("staff", "worker") else "staff"
 	s.set("grade_categories", [{"grade": r["grade"], "category": r["category"]} for r in d.get("grade_categories") or [] if r.get("grade")])
 	s.set("sick_leave_types", [{"leave_type": t} for t in d.get("sick_leave_types") or []])
@@ -2540,11 +2544,11 @@ def letter_employees(txt="", company=None):
 
 
 @frappe.whitelist()
-def letter_prepare(employee, template, letter_date=None, hijri_date=None, values=None):
+def letter_prepare(employee, template, letter_date=None, hijri_date=None, values=None, language=None, tr_values=None):
 	guard("letters")
 	from sahl_hr import letters as L
 
-	return L.prepare(employee, template, letter_date, hijri_date, values)
+	return L.prepare(employee, template, letter_date, hijri_date, values, language, tr_values)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2568,7 +2572,7 @@ def letter_template(id=None):
 	guard("manager")
 	from sahl_hr import letters as L
 
-	return L.template(id) if id else {"fields": L.FIELDS}
+	return L.template(id) if id else {"fields": L.FIELDS, "translations": {}, "languages": L.I18N.info()}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2585,3 +2589,41 @@ def letter_template_delete(id):
 	from sahl_hr import letters as L
 
 	return L.template_delete(id)
+
+
+@frappe.whitelist()
+def letter_titles():
+	"""Job titles of the employees, with their translations for letters."""
+	guard("manager")
+	from sahl_hr import letter_i18n as I
+
+	saved = {I._norm(k): v for k, v in I.saved_designations().items()}
+	rows = frappe.db.sql("""select designation, count(*) n, sum(status='Active') active from tabEmployee
+		where ifnull(designation, '') != '' group by designation order by active desc, n desc""", as_dict=True)
+	out, seen = [], set()
+	for r in rows:
+		key = I._norm(r.designation)
+		if key in seen:
+			continue
+		seen.add(key)
+		builtin = I.builtin_designation(r.designation)
+		mine = saved.get(key) or {}
+		out.append({"title": r.designation, "employees": cint(r.n), "builtin": builtin,
+					"value": {k: mine.get(k) or builtin.get(k) or "" for k in I.ORDER}})
+	return {"titles": out, "languages": I.info(), "order": I.ORDER}
+
+
+@frappe.whitelist(methods=["POST"])
+def letter_titles_save(data):
+	"""Keeps only what differs from the built-in list, so its later fixes still apply."""
+	frappe.only_for(("HR Manager", "System Manager"))
+	from sahl_hr import letter_i18n as I
+
+	saved = {}
+	for title, tr in (frappe.parse_json(data) or {}).items():
+		builtin = I.builtin_designation(title)
+		mine = {k: (tr.get(k) or "").strip() for k in I.ORDER if (tr.get(k) or "").strip() and (tr.get(k) or "").strip() != builtin.get(k)}
+		if mine:
+			saved[title.strip()] = mine
+	frappe.db.set_single_value(payroll.SETTINGS, "designation_translations", json.dumps(saved, ensure_ascii=False))
+	return len(saved)

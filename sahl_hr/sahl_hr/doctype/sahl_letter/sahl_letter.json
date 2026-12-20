@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sahl HR",
  "owner": "Administrator",
@@ -195,6 +195,17 @@
    "fieldtype": "Datetime",
    "label": "Cancelled On",
    "idx": 23
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Data",
+   "label": "Translation Language"
+  },
+  {
+   "fieldname": "translation",
+   "fieldtype": "Long Text",
+   "label": "Translation",
+   "description": "JSON: subject, addressee, body, closing in the employee's language"
   }
  ],
  "field_order": [
@@ -220,6 +231,8 @@
   "values",
   "issued_by",
   "cancelled_by",
-  "cancelled_on"
+  "cancelled_on",
+  "language",
+  "translation"
  ]
 }

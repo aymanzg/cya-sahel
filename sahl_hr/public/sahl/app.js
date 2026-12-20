@@ -94,7 +94,7 @@
 		requests: ["leaves", "advances"], contracts: ["manager"], "leaves/year": ["leaves"], attendance: ["attendance"],
 		payroll: ["payroll"], "payroll/groups": ["payroll"], gosi: ["payroll"], slip: ["payroll"], settings: ["manager"],
 		"employees/new": ["manager"], "leaves/new": ["leaves"], "advances/new": ["advances"], "reports/leaves": ["leaves"], "reports/financial": ["payroll"], "reports/attendance": ["attendance"], eos: ["payroll"], "eos/calc": ["payroll"],
-		letters: ["letters"], "letters/new": ["letters"], letter: ["letters"], "letters/template": ["manager"], leave: ["leaves"],
+		letters: ["letters"], "letters/new": ["letters"], letter: ["letters"], "letters/template": ["manager"], "letters/titles": ["manager"], leave: ["leaves"],
 	};
 	const A = (k) => !!((S.boot && S.boot.access) || {})[k];
 	const CAN = (k) => !!((S.boot && S.boot.can) || {})[k];
@@ -1519,7 +1519,8 @@
 				<label class="field">صفته<input name="letter_signer_title" value="${esc(x.letter_signer_title || "")}" placeholder="مدير الموارد البشرية" ${dis}></label>
 			</div><p class="hint" style="margin-top:8px">يظهران في توقيع الخطابات، ويمكن تغييرهما عند إصدار أي خطاب.</p>
 			<h3 style="margin:14px 0 8px;font-size:14px">اسم الشركة كما يُكتب في الخطابات</h3>
-			<div class="fields">${(x.letter_companies || []).map((c) => `<label class="field">${esc(c.company)}<input data-letter-co="${esc(c.company)}" value="${esc(c.name)}" ${dis}></label>`).join("")}</div></fieldset>
+			<div class="fields">${(x.letter_companies || []).map((c) => `<label class="field">${esc(c.company)}<input data-letter-co="${esc(c.company)}" value="${esc(c.name)}" ${dis}></label>
+				<label class="field">الاسم بالإنجليزية للترجمة<input data-letter-co-en="${esc(c.company)}" dir="ltr" value="${esc(c.name_en || "")}" placeholder="يُكتب بالعربي إن تُرك فارغاً" ${dis}></label>`).join("")}</div></fieldset>
 			${x.can_edit ? `<div class="form-foot"><button class="btn primary" type="submit">حفظ الإعدادات</button></div>` : `<p class="hint">التعديل لمدير الموارد البشرية فقط.</p>`}
 		</form>`;
 		return [html, () => {
@@ -1534,6 +1535,7 @@
 				data.grade_categories = $$("[data-grade]").filter((el) => el.value).map((el) => ({ grade: el.dataset.grade, category: el.value }));
 				data.sick_leave_types = $$("[data-sick]").filter((el) => el.checked).map((el) => el.dataset.sick);
 				data.letter_companies = Object.fromEntries($$("[data-letter-co]").map((el) => [el.dataset.letterCo, el.value]));
+				data.letter_companies_en = Object.fromEntries($$("[data-letter-co-en]").map((el) => [el.dataset.letterCoEn, el.value]));
 				try { await api("save_settings", { data: JSON.stringify(data) }, true); toast("تم حفظ الإعدادات"); show(); }
 				catch (err) { toast(err.message, true); }
 			};
@@ -2010,7 +2012,7 @@
 		const ltr = x.direction === "ltr";
 		const L = ltr ? { no: "Ref.", date: "Date", sign: "Signature", stamp: "Stamp" } : { no: "الرقم", date: "التاريخ", hijri: "الموافق", sign: "التوقيع", stamp: "الختم" };
 		const head = lh && lh.header ? lh.header : `<div class="lt-plainhead">${co && co.company_logo ? `<img src="${esc(co.company_logo)}" alt="">` : ""}<b>${esc((co && co.company_name) || x.company || "")}</b></div>`;
-		return `<article class="letter-sheet ${paper() === "plain" ? "plain" : ""}" dir="${ltr ? "ltr" : "rtl"}">
+		return `<article class="letter-sheet ${paper() === "plain" ? "plain" : ""} ${trBlock(x) ? "has-tr" : ""}" dir="${ltr ? "ltr" : "rtl"}">
 			${x.status === "Cancelled" ? `<div class="sp-draft">ملغى</div>` : x.name ? "" : `<div class="sp-draft">معاينة</div>`}
 			<header class="lt-head">${head}</header>
 			<div class="lt-meta">
@@ -2022,11 +2024,26 @@
 			${x.addressee ? `<div class="lt-to">${letterText(x.addressee)}</div>` : ""}
 			<div class="lt-body">${letterText(x.body)}</div>
 			${x.closing ? `<div class="lt-closing">${letterText(x.closing)}</div>` : ""}
+			${trBlock(x)}
 			${x.signature ? `<div class="lt-sign"><div><b>${esc(x.signer_title || "")}</b><div>${esc(x.signer_name || "")}</div><div class="lt-line">${L.sign}:</div></div><div class="lt-stamp">${L.stamp}</div></div>` : ""}
-			${x.acknowledgement ? `<div class="lt-ack"><b>${ltr ? "Employee acknowledgement" : "إقرار استلام"}</b>
-				<span>${ltr ? "Name" : "الاسم"}: ${esc(x.employee_name || "")}</span><span>${L.sign}:</span><span>${L.date}:</span></div>` : ""}
+			${x.acknowledgement ? (() => { const t = x.translation && x.lang_info, two = (a, b) => (t ? `${a} / <span dir="${t.dir}">${esc(b)}</span>` : a);
+				return `<div class="lt-ack"><b>${ltr ? "Employee acknowledgement" : two("إقرار استلام", t && t.ack)}</b>
+				<span>${ltr ? "Name" : two("الاسم", t && t.name)}: ${esc(x.employee_name || "")}</span><span>${ltr ? L.sign : two(L.sign, t && t.sign)}:</span><span>${ltr ? L.date : two(L.date, t && t.date)}:</span></div>`; })() : ""}
 			<footer class="lt-foot">${lh && lh.footer ? lh.footer : ""}</footer>
 		</article>`;
+	}
+
+	// The translation printed under the Arabic text (see sahl_hr.letter_i18n).
+	function trBlock(x) {
+		const t = x.translation, li = x.lang_info;
+		if (!t || !li || !(t.body || "").trim()) return "";
+		return `<section class="lt-tr lang-${esc(x.language || "")}" dir="${li.dir}" lang="${esc(x.language || "")}">
+			<div class="lt-tr-head">${esc(li.title)}</div>
+			${t.subject ? `<div class="lt-tr-subject">${esc(t.subject)}</div>` : ""}
+			${t.addressee ? `<div class="lt-to">${letterText(t.addressee)}</div>` : ""}
+			<div class="lt-body">${letterText(t.body)}</div>
+			${t.closing ? `<div class="lt-closing">${letterText(t.closing)}</div>` : ""}
+			<p class="lt-tr-note">${esc(li.note)}</p></section>`;
 	}
 
 	function paperSwitch() {
@@ -2062,7 +2079,7 @@
 			<td><a class="btn sm" href="#/letters/template?id=${encodeURIComponent(t.name)}">تعديل</a></td></tr>`).join("");
 		const html = `
 		<div class="head"><div><h1>الخطابات</h1><p>شهادات الخبرة وتعريف الراتب والإنذارات وغيرها، تُطبع على ورق الشركة ويُحفظ لكل خطاب رقم ونسخة</p></div>
-			<div class="actions">${x.can_edit && tab === "templates" ? `<a class="btn" href="#/letters/template">+ قالب جديد</a>` : ""}<a class="btn primary" href="#/letters/new">+ خطاب جديد</a></div></div>
+			<div class="actions">${x.can_edit && tab === "templates" ? `<a class="btn" href="#/letters/titles">ترجمة المسميات الوظيفية</a><a class="btn" href="#/letters/template">+ قالب جديد</a>` : ""}<a class="btn primary" href="#/letters/new">+ خطاب جديد</a></div></div>
 		<div class="lt-quick">${usable.map((t) => `<a class="card" href="#/letters/new?template=${encodeURIComponent(t.name)}"><b>${esc(t.name)}</b><span>${esc(t.subject)}</span></a>`).join("")}</div>
 		<nav class="tabs" aria-label="الخطابات">
 			<a href="${link({ tab: "letters" })}" ${tab === "letters" ? 'aria-current="page"' : ""}>الخطابات الصادرة <span class="count">${fmt(x.letters.length)}</span></a>
@@ -2097,6 +2114,7 @@
 					<label class="field" style="position:relative">الموظف<input id="emp" autocomplete="off" value="${esc(empName)}" placeholder="الاسم أو الرقم أو رقم الهوية"><div class="suggest" id="emp-list" hidden></div></label>
 					<label class="field">نوع الخطاب<select name="template"><option value="">اختر…</option>${usable.map((t) => `<option ${t.name === tpl0 ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
 					<label class="field">التاريخ<input type="date" name="letter_date" value="${esc(S.boot.today)}"></label>
+					<label class="field" id="lt-lang-f" hidden>الترجمة<select name="language"></select></label>
 				</div>
 				<div id="lt-ask"></div>
 				<div id="lt-edit" hidden>
@@ -2104,6 +2122,12 @@
 					<label class="field">موجّه إلى<textarea name="addressee" rows="2"></textarea></label>
 					<label class="field">نص الخطاب <span class="hint">سطر فارغ = فقرة جديدة · **نص** = خط عريض</span><textarea name="body" rows="14"></textarea></label>
 					<label class="field">الختام<input name="closing"></label>
+					<details id="lt-tr-edit" hidden><summary class="hint" style="cursor:pointer">نص الترجمة</summary>
+						<label class="field">العنوان<input data-tr="subject"></label>
+						<label class="field">موجّه إلى<textarea data-tr="addressee" rows="2"></textarea></label>
+						<label class="field">النص<textarea data-tr="body" rows="10"></textarea></label>
+						<label class="field">الختام<input data-tr="closing"></label>
+					</details>
 					<div class="fields">
 						<label class="field">الموقّع<input name="signer_name"></label>
 						<label class="field">صفته<input name="signer_title"></label>
@@ -2118,8 +2142,10 @@
 		</div>`;
 		return [html, () => {
 			const form = $("#lf");
-			let picked = emp, prep = null, manual = false, extra = {}, timer;
+			let picked = emp, prep = null, manual = false, extra = {}, trExtra = {}, lang = null, timer;
+			const trVal = () => Object.fromEntries($$("[data-tr]").map((el) => [el.dataset.tr, el.value]));
 			const val = () => ({
+				language: lang || "", lang_info: prep && lang ? prep.lang_info : null, translation: prep && lang ? trVal() : null,
 				name: "", status: "", company: prep && prep.company, employee_name: prep && prep.employee_name, direction: prep ? prep.direction : "rtl",
 				letter_date: form.letter_date.value, hijri_date: hijriOf(form.letter_date.value),
 				subject: form.subject.value, addressee: form.addressee.value, body: form.body.value, closing: form.closing.value,
@@ -2129,16 +2155,30 @@
 			const paint = () => { if (prep) $("#lt-prev").innerHTML = letterSheet(val(), prep.letterhead, prep.company_info); };
 			const askBox = () => {
 				const keys = [...new Set([...(prep.ask || []), ...(prep.missing || [])])];
+				const li = lang && prep.lang_info;
 				$("#lt-ask").innerHTML = keys.length ? `<fieldset class="lt-ask"><legend>بيانات يطلبها الخطاب</legend><div class="fields">${keys.map((k) =>
-					`<label class="field">${esc(k)}<input data-key="${esc(k)}" value="${esc(extra[k] || "")}"></label>`).join("")}</div></fieldset>` : "";
+					`<label class="field">${esc(k)}<input data-key="${esc(k)}" value="${esc(extra[k] || "")}"></label>
+					${li && !/تاريخ|يوم/.test(k) ? `<label class="field">${esc(k)} ب${esc(li.label)} <span class="hint">اختياري</span><input data-trkey="${esc(k)}" dir="${li.dir}" value="${esc(trExtra[k] || "")}" placeholder="يُكتب بالعربي إن تُرك فارغاً"></label>` : ""}`).join("")}</div></fieldset>` : "";
 			};
 			const load = async (keepFocus) => {
 				if (!picked || !form.template.value) { $("#lt-edit").hidden = true; return; }
 				try {
 					prep = await api("letter_prepare", { employee: picked, template: form.template.value, letter_date: form.letter_date.value,
-						hijri_date: hijriOf(form.letter_date.value), values: JSON.stringify(extra) });
+						hijri_date: hijriOf(form.letter_date.value), values: JSON.stringify(extra), language: lang === null ? "" : lang || "-", tr_values: JSON.stringify(trExtra) });
 				} catch (e) { toast(e.message, true); return; }
-				if (!manual) ["subject", "addressee", "body", "closing"].forEach((k) => (form[k].value = prep[k] || ""));
+				const langs = Object.entries(prep.all_languages || {}), langChanged = lang !== prep.language;
+				lang = prep.language || "";
+				$("#lt-lang-f").hidden = false;
+				form.language.innerHTML = `<option value="-">بدون ترجمة</option>` + langs.map(([k, l]) => { const has = (prep.languages || {})[k];
+					return `<option value="${k}" ${k === lang ? "selected" : ""} ${has ? "" : "disabled"}>${esc(l.label)} (${esc(l.native)})${has ? (k === prep.default_language ? " — لغة الموظف" : "") : " — لا توجد ترجمة في هذا القالب"}</option>`; }).join("");
+				if (!lang) form.language.value = "-";
+				$("#lt-tr-edit").hidden = !lang;
+				if (lang) $$("[data-tr]").forEach((el) => { el.dir = prep.lang_info.dir; });
+				if (!manual) {
+					["subject", "addressee", "body", "closing"].forEach((k) => (form[k].value = prep[k] || ""));
+					$$("[data-tr]").forEach((el) => (el.value = (prep.translation || {})[el.dataset.tr] || ""));
+				}
+				if (langChanged) keepFocus = false;
 				if (!form.signer_title.value && !form.signer_name.value) { form.signer_name.value = prep.signer_name || ""; form.signer_title.value = prep.signer_title || ""; }
 				form.signature.checked = !!prep.signature; form.acknowledgement.checked = !!prep.acknowledgement;
 				if (!keepFocus) askBox();
@@ -2146,15 +2186,17 @@
 				paint();
 			};
 			bindEmpSearch($("#emp"), $("#emp-list"), (e) => { picked = e ? e.name : ""; if (e) { manual = false; load(); } }, "letter_employees");
-			form.template.onchange = () => { manual = false; extra = {}; $("#lt-manual").hidden = true; load(); };
+			form.template.onchange = () => { manual = false; extra = {}; trExtra = {}; lang = null; $("#lt-manual").hidden = true; load(); };
+			form.language.onchange = () => { manual = false; $("#lt-manual").hidden = true; lang = form.language.value === "-" ? "" : form.language.value; load(); };
 			form.letter_date.onchange = () => load(true);
 			$("#lt-ask").addEventListener("input", (e) => {
-				const k = e.target.dataset.key; if (!k) return;
-				extra[k] = e.target.value; clearTimeout(timer); timer = setTimeout(() => load(true), 350);
+				const k = e.target.dataset.key, t = e.target.dataset.trkey; if (!k && !t) return;
+				if (k) extra[k] = e.target.value; else trExtra[t] = e.target.value;
+				clearTimeout(timer); timer = setTimeout(() => load(true), 350);
 			});
 			form.addEventListener("input", (e) => {
-				if (["subject", "addressee", "body", "closing"].includes(e.target.name)) { manual = true; $("#lt-manual").hidden = false; }
-				if (!e.target.dataset.key) paint();
+				if (["subject", "addressee", "body", "closing"].includes(e.target.name) || e.target.dataset.tr) { manual = true; $("#lt-manual").hidden = false; }
+				if (!e.target.dataset.key && !e.target.dataset.trkey) paint();
 			});
 			form.addEventListener("change", (e) => { if (e.target.type === "checkbox") paint(); });
 			$("#lt-reset").onclick = () => { manual = false; $("#lt-manual").hidden = true; load(true); };
@@ -2163,18 +2205,40 @@
 				ev.preventDefault();
 				if (!prep) return;
 				const v = val();
-				const left = (v.addressee + v.body + v.closing + v.subject).match(/\{\{(.+?)\}\}/g);
+				const left = (v.addressee + v.body + v.closing + v.subject + (v.translation ? Object.values(v.translation).join(" ") : "")).match(/\{\{(.+?)\}\}/g);
 				if (left && !confirm(`ما زالت في النص حقول لم تُعبّأ: ${[...new Set(left)].join("، ")}. إصدار الخطاب كما هو؟`)) return;
 				const btn = form.querySelector("[type=submit]");
 				if (btn.disabled) return;
 				btn.disabled = true;
 				try {
-					const name = await api("letter_issue", { data: JSON.stringify({ ...v, employee: picked, template: form.template.value, values: extra }) }, true);
+					const name = await api("letter_issue", { data: JSON.stringify({ ...v, lang_info: undefined, employee: picked, template: form.template.value, values: extra }) }, true);
 					toast("تم إصدار الخطاب");
 					location.hash = `#/letter/${encodeURIComponent(name)}`;
 				} catch (e) { toast(e.message, true); btn.disabled = false; }
 			};
 			if (picked && form.template.value) load();
+		}];
+	}
+
+	async function viewLetterTitles() {
+		const x = await api("letter_titles");
+		const L = x.languages, order = x.order;
+		const rows = x.titles.map((r, i) => `<tr><td><b>${esc(r.title)}</b> <small class="num" style="color:var(--muted)">${fmt(r.employees)}</small></td>
+			${order.map((k) => `<td><input data-ti="${i}" data-tk="${k}" dir="${L[k].dir}" value="${esc(r.value[k] || "")}" class="${r.value[k] && r.value[k] === (r.builtin[k] || "") ? "" : r.value[k] ? "edited" : "empty"}"></td>`).join("")}</tr>`).join("");
+		const missing = x.titles.filter((r) => order.some((k) => !r.value[k])).length;
+		const html = `
+		<div class="head"><div><h1>ترجمة المسميات الوظيفية</h1><p><a href="#/letters?tab=templates">قوالب الخطابات</a> · تُستخدم في الخطابات المترجمة بدل المسمى العربي</p></div>
+			<div class="actions"><button class="btn primary" type="button" id="ti-save">حفظ</button></div></div>
+		<section class="card">
+			<p class="hint">المسميات المترجمة مسبقاً تظهر جاهزة، فعدّل ما يلزم. المسمى غير المترجم يُطبع بالعربي في الترجمة. ${missing ? `<b>${fmt(missing)}</b> مسمى ينقصه ترجمة بلغة واحدة على الأقل.` : ""}</p>
+			<div class="table-wrap" style="margin-top:12px"><table class="t ti-t"><thead><tr><th>المسمى (عدد الموظفين)</th>${order.map((k) => `<th>${esc(L[k].label)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+		</section>`;
+		return [html, () => {
+			$("#ti-save").onclick = async () => {
+				const data = {};
+				$$("[data-ti]").forEach((el) => { const t = x.titles[+el.dataset.ti].title; (data[t] = data[t] || {})[el.dataset.tk] = el.value; });
+				try { await api("letter_titles_save", { data: JSON.stringify(data) }, true); toast("تم حفظ الترجمات"); show(); } catch (e) { toast(e.message, true); }
+			};
 		}];
 	}
 
@@ -2218,6 +2282,15 @@
 				<label class="field">موجّه إلى<textarea name="addressee" rows="2">${esc(v.addressee || "")}</textarea></label>
 				<label class="field">نص الخطاب<textarea name="body" rows="16" required>${esc(v.body || "")}</textarea></label>
 				<label class="field">الختام<input name="closing" value="${esc(v.closing || "")}"></label>
+				<fieldset class="lt-ask"><legend>الترجمة بلغة الموظف</legend>
+					<p class="hint">تُطبع تحت النص العربي، والعربي هو المعتمد. استخدم الحقول نفسها بأسمائها العربية مثل <code>{{الاسم}}</code>، وتُكتب قيمها بلغة الترجمة (المسمى والجنسية ومدة الخدمة). للمذكر والمؤنث: <code>{{he|she}}</code>. اترك النص فارغاً لإلغاء الترجمة بتلك اللغة.</p>
+					<div class="chips" role="tablist">${Object.entries(t.languages || {}).map(([k, l], i) => `<button class="btn sm ${i ? "" : "primary"}" type="button" data-tl="${k}">${esc(l.label)}${(t.translations || {})[k] ? " ✓" : ""}</button>`).join("")}</div>
+					${Object.entries(t.languages || {}).map(([k, l], i) => { const tr = (t.translations || {})[k] || {}; return `<div data-tlp="${k}" ${i ? "hidden" : ""} dir="${l.dir}">
+						<label class="field">العنوان<input data-ttr="${k}.subject" value="${esc(tr.subject || "")}"></label>
+						<label class="field">موجّه إلى<textarea data-ttr="${k}.addressee" rows="2">${esc(tr.addressee || "")}</textarea></label>
+						<label class="field">النص<textarea data-ttr="${k}.body" rows="10">${esc(tr.body || "")}</textarea></label>
+						<label class="field">الختام<input data-ttr="${k}.closing" value="${esc(tr.closing || "")}"></label></div>`; }).join("")}
+				</fieldset>
 				<label class="check"><input type="checkbox" name="enabled" ${v.enabled ? "checked" : ""}> مفعّل</label>
 				<label class="check"><input type="checkbox" name="signature" ${v.signature ? "checked" : ""}> مكان التوقيع والختم</label>
 				<label class="check"><input type="checkbox" name="acknowledgement" ${v.acknowledgement ? "checked" : ""}> إقرار استلام من الموظف (للإنذارات ولفت النظر)</label>
@@ -2238,7 +2311,11 @@
 		return [html, () => {
 			const form = $("#tf");
 			let last = form.body;
-			form.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[name=closing], input[name=subject]")) last = e.target; });
+			form.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[name=closing], input[name=subject], input[data-ttr]")) last = e.target; });
+			$$("[data-tl]").forEach((b) => (b.onclick = () => {
+				$$("[data-tl]").forEach((x) => x.classList.toggle("primary", x === b));
+				$$("[data-tlp]").forEach((p) => (p.hidden = p.dataset.tlp !== b.dataset.tl));
+			}));
 			$$("[data-ins]").forEach((b) => (b.onclick = () => {
 				const s = last.selectionStart ?? last.value.length, ins = `{{${b.dataset.ins}}}`;
 				last.value = last.value.slice(0, s) + ins + last.value.slice(last.selectionEnd ?? s);
@@ -2248,6 +2325,8 @@
 				e.preventDefault();
 				const data = Object.fromEntries(new FormData(form));
 				["enabled", "signature", "acknowledgement"].forEach((k) => (data[k] = form[k].checked ? 1 : 0));
+				data.translations = {};
+				$$("[data-ttr]").forEach((el) => { const [l, f] = el.dataset.ttr.split("."); (data.translations[l] = data.translations[l] || {})[f] = el.value; });
 				data.name = id;
 				try { const name = await api("letter_template_save", { data: JSON.stringify(data) }, true); toast("تم حفظ القالب"); location.hash = `#/letters/template?id=${encodeURIComponent(name)}`; if (name === id) show(); }
 				catch (err) { toast(err.message, true); }
@@ -2342,7 +2421,7 @@
 		attendance: viewAttendance, payroll: viewPayroll, gosi: viewGosi, alerts: viewAlerts,
 		"payroll/groups": viewGroups, contracts: viewContracts, "leaves/year": viewLeaveYear,
 		reports: viewReports, "reports/employee": viewReportEmployee, "reports/leaves": viewReportLeaves, "reports/financial": viewReportFinancial, "reports/attendance": viewReportAttendance, eos: viewEosList, "eos/calc": viewEos,
-		letters: viewLetters, "letters/new": viewNewLetter, "letters/template": viewLetterTemplate,
+		letters: viewLetters, "letters/new": viewNewLetter, "letters/template": viewLetterTemplate, "letters/titles": viewLetterTitles,
 	};
 	let seq = 0;
 

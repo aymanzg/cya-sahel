@@ -20,6 +20,7 @@ import frappe
 from frappe.utils import add_days, cint, flt, getdate, now_datetime, today
 
 from sahl_hr import api
+from sahl_hr import letter_i18n as I18N
 
 TEMPLATE = "Sahl Letter Template"
 LETTER = "Sahl Letter"
@@ -55,7 +56,9 @@ def ensure_setup():
 		frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 1}).insert(ignore_permissions=True)
 	for i, t in enumerate(DEFAULTS, 1):
 		if not frappe.db.exists(TEMPLATE, t["template_name"]):
-			frappe.get_doc({"doctype": TEMPLATE, "sort_order": i, "enabled": 1, "signature": 1, **t}).insert(ignore_permissions=True)
+			tr = I18N.TEMPLATES.get(t["template_name"])
+			frappe.get_doc({"doctype": TEMPLATE, "sort_order": i, "enabled": 1, "signature": 1, **t,
+							"translations": json.dumps(tr, ensure_ascii=False) if tr else None}).insert(ignore_permissions=True)
 	frappe.db.set_default("sahl_letters_seeded", "1")
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
@@ -165,7 +168,8 @@ def templates(all=0):
 
 def template(name):
 	ensure_setup()
-	return {**frappe.get_doc(TEMPLATE, name).as_dict(), "fields": FIELDS}
+	doc = frappe.get_doc(TEMPLATE, name)
+	return {**doc.as_dict(), "fields": FIELDS, "translations": I18N.template_translations(doc), "languages": I18N.info()}
 
 
 def template_fields():
@@ -191,6 +195,8 @@ def template_save(data):
 	for k in ("enabled", "signature", "acknowledgement"):
 		doc.set(k, cint(d.get(k)))
 	doc.sort_order = cint(d.get("sort_order"))
+	if d.get("translations") is not None:
+		doc.translations = json.dumps(I18N.clean(frappe.parse_json(d.get("translations"))), ensure_ascii=False)
 	doc.save(ignore_permissions=True) if old else doc.insert(ignore_permissions=True)
 	return doc.name
 
@@ -208,8 +214,10 @@ def _signer():
 	return s.get("letter_signer_name") or "", s.get("letter_signer_title") or "مدير الموارد البشرية"
 
 
-def prepare(employee, template, letter_date=None, hijri=None, values=None):
-	"""The letter text for an employee, ready to review before issuing."""
+def prepare(employee, template, letter_date=None, hijri=None, values=None, language=None, tr_values=None):
+	"""The letter text for an employee, ready to review before issuing, with its
+	translation when the template has one in the chosen language (by default the
+	employee's, from the nationality; "-" for none)."""
 	t = frappe.get_doc(TEMPLATE, template)
 	used = set(KEY.findall((t.body or "") + (t.closing or "") + (t.addressee or "")))
 	if used & SALARY and not can_salary():
@@ -222,6 +230,16 @@ def prepare(employee, template, letter_date=None, hijri=None, values=None):
 	for k in ("addressee", "body", "closing"):
 		out[k], m = fill(t.get(k), v, female)
 		missing += [x for x in m if x not in missing]
+	available = I18N.template_translations(t)
+	lang = language if language in available else "" if language else I18N.default_lang(e.get("custom_nationality"), available)
+	translation = None
+	if lang:
+		day = getdate(letter_date or today())
+		left = bool(e.relieving_date and getdate(e.relieving_date) <= day)
+		tv = I18N.values(v, e, lang, left, day)
+		tv.update({k: str(x) for k, x in (frappe.parse_json(tr_values) or {}).items() if str(x or "").strip()})
+		tr = available[lang]
+		translation = {k: fill(tr.get(k), tv, female)[0] for k in ("subject", "addressee", "body", "closing")}
 	signer_name, signer_title = _signer()
 	return {
 		**out, "subject": fill(t.subject, v, female)[0], "direction": t.direction or "rtl",
@@ -230,6 +248,8 @@ def prepare(employee, template, letter_date=None, hijri=None, values=None):
 		"ask": keys_of(t.addressee, t.body, t.closing, t.subject), "missing": [m for m in missing if m != "رقم الخطاب"],
 		"signer_name": signer_name, "signer_title": signer_title,
 		"letterhead": letterhead(e.company), "company_info": _company(e.company),
+		"languages": {k: I18N.info()[k] for k in available}, "all_languages": I18N.info(), "language": lang, "translation": translation,
+		"lang_info": I18N.info().get(lang), "default_language": I18N.default_lang(e.get("custom_nationality"), available),
 	}
 
 
@@ -237,7 +257,10 @@ def issue(data):
 	d = frappe._dict(frappe.parse_json(data))
 	if not d.get("employee") or not d.get("template") or not (d.get("body") or "").strip():
 		frappe.throw("اختر الموظف والقالب")
-	p = prepare(d.employee, d.template, d.get("letter_date"), d.get("hijri_date"), d.get("values"))  # permission + employee checks
+	p = prepare(d.employee, d.template, d.get("letter_date"), d.get("hijri_date"), d.get("values"), d.get("language") or "-")  # permission + employee checks
+	lang = d.get("language") if d.get("language") in p["languages"] else ""
+	tr = (frappe.parse_json(d.get("translation")) or {}) if lang else {}
+	tr = {k: (tr.get(k) or "").strip() for k in ("subject", "addressee", "body", "closing")} if (tr.get("body") or "").strip() else None
 	doc = frappe.get_doc({
 		"doctype": LETTER, "employee": d.employee, "employee_name": p["employee_name"], "company": p["company"], "template": d.template,
 		"subject": (d.get("subject") or p["subject"]).strip(), "letter_date": getdate(d.get("letter_date") or today()),
@@ -246,12 +269,18 @@ def issue(data):
 		"signature": cint(d.get("signature")), "acknowledgement": cint(d.get("acknowledgement")),
 		"signer_name": (d.get("signer_name") or "").strip(), "signer_title": (d.get("signer_title") or "").strip(),
 		"values": json.dumps(frappe.parse_json(d.get("values")) or {}, ensure_ascii=False),
+		"language": lang if tr else "", "translation": json.dumps(tr, ensure_ascii=False) if tr else None,
 		"issued_by": frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user, "status": "Issued",
 	}).insert(ignore_permissions=True)
 	# {{رقم الخطاب}} is known only now
+	def number(text):
+		return KEY.sub(lambda m: doc.name if m.group(1) == "رقم الخطاب" else m.group(0), text or "")
+
 	for k in ("addressee", "body", "closing"):
 		if "رقم الخطاب" in (doc.get(k) or ""):
-			doc.db_set(k, KEY.sub(lambda m: doc.name if m.group(1) == "رقم الخطاب" else m.group(0), doc.get(k)))
+			doc.db_set(k, number(doc.get(k)))
+	if tr and "رقم الخطاب" in doc.translation:
+		doc.db_set("translation", json.dumps({k: number(x) for k, x in tr.items()}, ensure_ascii=False))
 	return doc.name
 
 
@@ -275,7 +304,9 @@ def get(name):
 	t = frappe.db.get_value(TEMPLATE, doc.template, ["body", "closing", "addressee"], as_dict=True) if doc.template else None
 	if t and SALARY & set(KEY.findall((t.body or "") + (t.closing or "") + (t.addressee or ""))) and not can_salary():
 		frappe.throw("هذا الخطاب فيه بيانات الراتب، ويحتاج صلاحية الرواتب", frappe.PermissionError)
+	tr = frappe.parse_json(doc.get("translation") or "null") if doc.get("language") else None
 	return {**doc.as_dict(), "letterhead": letterhead(doc.company), "company_info": _company(doc.company),
+			"translation": tr, "lang_info": I18N.info().get(doc.language) if tr else None,
 			"can_cancel": api.can("manager") and doc.status == "Issued"}
 
 

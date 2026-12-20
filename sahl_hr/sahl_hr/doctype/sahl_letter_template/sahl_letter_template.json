@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sahl HR",
  "owner": "Administrator",
@@ -120,6 +120,17 @@
    "fieldtype": "Check",
    "label": "Employee Acknowledgement",
    "idx": 11
+  },
+  {
+   "fieldname": "section_translations",
+   "fieldtype": "Section Break",
+   "label": "Translations"
+  },
+  {
+   "fieldname": "translations",
+   "fieldtype": "Long Text",
+   "label": "Translations",
+   "description": "JSON: language (en, ur, bn, tl) -> subject, addressee, body, closing"
   }
  ],
  "field_order": [
@@ -133,6 +144,8 @@
   "body",
   "closing",
   "signature",
-  "acknowledgement"
+  "acknowledgement",
+  "section_translations",
+  "translations"
  ]
 }
