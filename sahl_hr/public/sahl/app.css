@@ -454,3 +454,28 @@ table.t td .num, table.t td .btn, table.t td .pill { white-space: nowrap; }
 }
 @media screen { .lt-layout .letter-sheet { zoom: .72; } }
 @media screen and (max-width: 1100px) { .lt-layout .letter-sheet { zoom: 1; } }
+
+/* leave request form (printed on the letter sheet) */
+.lf { line-height: 1.55; }
+.lf .lt-subject { margin-bottom: 3mm; }
+.lf .lt-meta { margin-bottom: 3mm; }
+.lf-h { font-size: 14px; margin: 3mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #999; }
+.lf-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.5mm 8mm; font-size: 13px; }
+.lf-grid > div { display: flex; gap: 6px; border-bottom: 1px dotted #bbb; padding: .6mm 0; }
+.lf-grid span { color: #555; min-width: 26mm; }
+.lf-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lf-t th, .lf-t td { border: 1px solid #888; padding: 1.2mm 2.5mm; text-align: center; }
+.lf-t th { background: #f1f1f1; }
+.lf-t td:first-child, .lf-t th:first-child { text-align: start; }
+.lf-t tfoot td { font-weight: 700; background: #fafafa; }
+.lf-sum { margin: 2.5mm 0; font-size: 13.5px; }
+.lf-line { font-size: 13px; min-height: 6mm; border-bottom: 1px dotted #999; padding: 1mm 0; }
+.lf-line span { color: #555; }
+.lf-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin-top: 4mm; }
+.lf-box { border: 1px solid #999; border-radius: 2mm; padding: 2mm 3mm; font-size: 12.5px; display: flex; flex-direction: column; gap: 2.5mm; }
+.lf-box b { text-align: center; }
+.lf-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.lf-pick label { display: flex; align-items: center; gap: 8px; }
+@media print { .letter-sheet .lf-t th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+@media screen { #lf-prev .letter-sheet { zoom: .8; } }
+@media screen and (max-width: 1100px) { #lf-prev .letter-sheet { zoom: 1; } }

@@ -94,7 +94,7 @@
 		requests: ["leaves", "advances"], contracts: ["manager"], "leaves/year": ["leaves"], attendance: ["attendance"],
 		payroll: ["payroll"], "payroll/groups": ["payroll"], gosi: ["payroll"], slip: ["payroll"], settings: ["manager"],
 		"employees/new": ["manager"], "leaves/new": ["leaves"], "advances/new": ["advances"], "reports/leaves": ["leaves"], "reports/financial": ["payroll"], "reports/attendance": ["attendance"], eos: ["payroll"], "eos/calc": ["payroll"],
-		letters: ["letters"], "letters/new": ["letters"], letter: ["letters"], "letters/template": ["manager"],
+		letters: ["letters"], "letters/new": ["letters"], letter: ["letters"], "letters/template": ["manager"], leave: ["leaves"],
 	};
 	const A = (k) => !!((S.boot && S.boot.access) || {})[k];
 	const CAN = (k) => !!((S.boot && S.boot.can) || {})[k];
@@ -834,7 +834,7 @@
 				<div class="table-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>النوع</th><th>من</th><th>إلى</th><th class="n">الأيام</th><th>الحالة</th>${A("payroll") ? "<th>بدل الإجازة</th>" : ""}<th></th></tr></thead><tbody>
 				${p.leaves.map((l) => { const [st, c] = LEAVE_STATUS[l.status] || [l.status, ""]; return `<tr><td>${esc(l.leave_type)}</td><td><span class="num">${esc(l.from_date)}</span></td><td><span class="num">${esc(l.to_date)}</span></td><td class="n">${money(l.total_leave_days)}</td><td>${pill(st, c)}</td>
 					${A("payroll") ? `<td>${l.pay ? `${money(l.pay.amount)} ${l.pay.manual ? pill("قيد يدوي", "green") : l.pay.posted ? pill("مصروف", "green") : pill("مسودة في الحسابات", "violet")}` : l.annual && l.docstatus === 1 && l.status === "Approved" && p.can_edit ? `<button class="btn sm primary" data-pay="${esc(l.name)}">صرف بدل الإجازة</button>` : "—"}</td>` : ""}
-					<td>${l.docstatus === 0 && l.status === "Open" && CAN("approve_leave") ? `<button class="btn sm primary" data-la="${esc(l.name)}" data-act="approve">اعتماد</button> <button class="btn sm danger" data-la="${esc(l.name)}" data-act="reject">رفض</button>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="7" class="empty">لا توجد إجازات</td></tr>`}
+					<td>${l.docstatus === 0 && l.status === "Open" && CAN("approve_leave") ? `<button class="btn sm primary" data-la="${esc(l.name)}" data-act="approve">اعتماد</button> <button class="btn sm danger" data-la="${esc(l.name)}" data-act="reject">رفض</button> ` : ""}${l.docstatus < 2 && l.status !== "Rejected" && l.status !== "Cancelled" ? `<a class="btn sm" href="#/leave/${encodeURIComponent(l.name)}">طباعة</a>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="7" class="empty">لا توجد إجازات</td></tr>`}
 				</tbody></table></div></section>`;
 			after = () => {
 				$$("[data-la]").forEach((b) => (b.onclick = async () => {
@@ -2261,6 +2261,80 @@
 		}];
 	}
 
+	// ------------------------------------------------------------ leave form
+	// One printed request for a leave saved as several applications (split at
+	// a period end, or annual then unpaid). See sahl_hr.leave_form.
+	const ymd = (s) => String(s || "").replace(/-/g, "/");
+	function leaveFormSheet(x, parts) {
+		const e = x.employee, first = parts[0], last = parts[parts.length - 1];
+		const total = parts.reduce((s, p) => s + Number(p.days || 0), 0);
+		const open = parts.some((p) => p.status === "Open");
+		const reasons = [...new Set(parts.map((p) => p.description.trim()).filter(Boolean))];
+		const back = addDays(last.to_date, 1);
+		const cell = (k, v) => `<div><span>${k}</span><b>${v ? esc(v) : "&nbsp;"}</b></div>`;
+		const box = (title, name) => `<div class="lf-box"><b>${title}</b><div>الاسم: ${name ? esc(name) : ""}</div><div>التوقيع:</div><div>التاريخ:</div></div>`;
+		const lh = x.letterhead, co = x.company_info;
+		const head = lh && lh.header ? lh.header : `<div class="lt-plainhead">${co && co.company_logo ? `<img src="${esc(co.company_logo)}" alt="">` : ""}<b>${esc((co && co.company_name) || x.company || "")}</b></div>`;
+		return `<article class="letter-sheet lf ${paper() === "plain" ? "plain" : ""}" dir="rtl">
+			<header class="lt-head">${head}</header>
+			<div class="lt-meta">
+				<div>رقم الطلب: <span class="num">${esc(first.name)}</span>${parts.length > 1 ? ` <small>(${fmt(parts.length)} قيود)</small>` : ""}</div>
+				<div>تاريخ الطلب: <span class="num">${esc(ymd(first.posting_date))}</span>م</div>
+				${first.posting_date ? `<div>الموافق: ${esc(hijriOf(first.posting_date))}</div>` : ""}
+				<div>حالة الطلب: <b>${open ? "بانتظار الاعتماد" : "معتمد"}</b></div>
+			</div>
+			<h1 class="lt-subject">نموذج طلب إجازة</h1>
+			<h2 class="lf-h">بيانات الموظف</h2>
+			<div class="lf-grid">${cell("الاسم", e.employee_name)}${cell("الرقم الوظيفي", e.name)}${cell("المسمى الوظيفي", e.designation)}${cell("القسم", e.department)}
+				${cell("الجنسية", e.nationality)}${cell("رقم الهوية / الإقامة", e.id_number)}${cell("تاريخ المباشرة", ymd(e.date_of_joining))}${cell("الجوال", e.mobile)}</div>
+			<h2 class="lf-h">تفاصيل الإجازة</h2>
+			<table class="lf-t"><thead><tr><th>نوع الإجازة</th><th>من</th><th>إلى</th><th>الأيام</th></tr></thead><tbody>
+				${parts.map((p) => `<tr><td>${esc(p.leave_type)}${p.half_day ? " (نصف يوم)" : ""}</td><td><span class="num">${esc(ymd(p.from_date))}</span></td><td><span class="num">${esc(ymd(p.to_date))}</span></td><td><span class="num">${fmt(p.days)}</span></td></tr>`).join("")}
+			</tbody>${parts.length > 1 ? `<tfoot><tr><td>المجموع</td><td><span class="num">${esc(ymd(first.from_date))}</span></td><td><span class="num">${esc(ymd(last.to_date))}</span></td><td><span class="num">${fmt(total)}</span></td></tr></tfoot>` : ""}</table>
+			<p class="lf-sum">مدة الإجازة <b class="num">${fmt(total)}</b> يوماً، من <b class="num">${esc(ymd(first.from_date))}</b> إلى <b class="num">${esc(ymd(last.to_date))}</b>، وتاريخ العودة إلى العمل <b class="num">${esc(ymd(back))}</b> (${esc(AR_DOW.format(d(back)))}).</p>
+			${reasons.length ? `<div class="lf-line"><span>سبب الإجازة / ملاحظات:</span> ${reasons.map(esc).join("<br>")}</div>` : `<div class="lf-line"><span>سبب الإجازة / ملاحظات:</span></div>`}
+			<div class="lf-line"><span>العنوان ورقم التواصل أثناء الإجازة:</span></div>
+			<div class="lf-line"><span>الموظف البديل خلال الإجازة:</span></div>
+			<div class="lf-boxes">${box("مقدّم الطلب", e.employee_name)}${box("المدير المباشر", "")}${box(esc(x.signer.title || "الموارد البشرية"), x.signer.name)}</div>
+			<footer class="lt-foot">${lh && lh.footer ? lh.footer : ""}</footer>
+		</article>`;
+	}
+
+	async function viewLeaveForm(id) {
+		const x = await api("leave_form", { name: id });
+		const on = x.parts.map((p) => p.together);
+		const extra = x.parts.some((p) => !p.together);
+		const LS = LEAVE_STATUS;
+		const html = `
+		<div class="head no-print"><div><h1>طلب إجازة: ${esc(x.employee.employee_name)}</h1>
+			<p><a href="#/employee/${encodeURIComponent(x.employee.name)}?tab=leaves">إجازات الموظف</a></p></div>
+			<div class="actions">${paperSwitch()}<button class="btn primary" type="button" data-print>طباعة / PDF</button></div></div>
+		${extra ? `<section class="card no-print" style="margin-bottom:16px"><h2>الإجازات المتصلة</h2>
+			<p class="hint">للموظف إجازات متصلة بهذه الإجازة بلا فاصل، سُجّلت في وقت آخر. اختر ما يدخل في الطلب المطبوع.</p>
+			<div class="lf-pick">${x.parts.map((p, i) => `<label><input type="checkbox" data-part="${i}" ${p.together ? "checked disabled" : ""}>
+				${esc(p.leave_type)} <span class="num">${esc(p.from_date)} → ${esc(p.to_date)}</span> (<span class="num">${fmt(p.days)}</span> يوم) ${pill(...(LS[p.status] || [p.status]))}</label>`).join("")}</div></section>` : ""}
+		<div class="lt-preview" id="lf-prev"></div>`;
+		return [html, () => {
+			const paint = () => { $("#lf-prev").innerHTML = leaveFormSheet(x, x.parts.filter((p, i) => on[i])); };
+			// Keep the printed parts one unbroken stretch: ticking a far leave takes the ones between too.
+			$$("[data-part]").forEach((b) => (b.onchange = () => {
+				const k = +b.dataset.part, core = x.parts.findIndex((p) => p.together);
+				x.parts.forEach((p, i) => {
+					if (p.together) return;
+					const sameSide = (i - core) * (k - core) > 0;
+					if (!sameSide) return;
+					const far = Math.abs(i - core) > Math.abs(k - core), here = i === k;
+					if (b.checked && !far) on[i] = true;
+					if (!b.checked && (far || here)) on[i] = false;
+				});
+				$$("[data-part]").forEach((c) => (c.checked = on[+c.dataset.part]));
+				paint();
+			}));
+			bindPaper();
+			paint();
+		}];
+	}
+
 	// --------------------------------------------------------------- router
 	const VIEWS = {
 		"": viewHome, requests: viewRequests, employees: viewEmployees, "employees/new": viewNewEmployee,
@@ -2278,8 +2352,9 @@
 		if (!view && path.startsWith("employee/")) { const id = decodeURIComponent(path.slice(9)); view = (pp) => viewProfile(id, pp); }
 		if (!view && path.startsWith("slip/")) { const id = decodeURIComponent(path.slice(5)); view = () => viewSlip(id); }
 		if (!view && path.startsWith("letter/")) { const id = decodeURIComponent(path.slice(7)); view = () => viewLetter(id); }
+		if (!view && path.startsWith("leave/")) { const id = decodeURIComponent(path.slice(6)); view = () => viewLeaveForm(id); }
 		view = view || viewHome;
-		const key = path.startsWith("slip/") ? "slip" : path.startsWith("letter/") ? "letter" : path;
+		const key = path.startsWith("slip/") ? "slip" : path.startsWith("letter/") ? "letter" : path.startsWith("leave/") ? "leave" : path;
 		if (!opens(key)) view = () => `<div class="card err-box">ليست لديك صلاحية لهذه الصفحة. اطلب من مدير الموارد البشرية إضافة الدور المناسب لحسابك.</div>`;
 		const my = ++seq;
 		renderSide();

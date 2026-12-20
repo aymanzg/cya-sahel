@@ -1408,6 +1408,15 @@ def _leave_pay_state(la):
 
 
 @frappe.whitelist()
+def leave_form(name):
+	"""The leave request form to print: the whole request, however many applications it was saved as."""
+	guard("leaves")
+	from sahl_hr import leave_form as F
+
+	return F.form(name)
+
+
+@frappe.whitelist()
 def leave_pay_context(leave):
 	guard("payroll")
 	la = frappe.get_doc("Leave Application", leave)
